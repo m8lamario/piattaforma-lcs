@@ -23,6 +23,8 @@ const LEAGUE_SECTIONS = [
   { href: "/admin/supervisori", titleKey: "navAdminSupervisors", descKey: "adminSupervisorsHelp" },
 ] as const;
 
+const AI_SECTIONS = [{ href: "/admin/assistente", titleKey: "navAdminAi", descKey: "adminAiHelp" }] as const;
+
 const SUPER_SECTIONS = [
   { href: "/media", titleKey: "navMedia", descKey: "mediaDashboardLead" },
   { href: "/admin/media-partner", titleKey: "navAdminMediaPartners", descKey: "adminMediaPartnersHelp" },
@@ -60,6 +62,7 @@ export default async function AdminHubPage() {
         {[
           ...HUB_SECTIONS,
           ...(authorize(actor, "league:manage").allow ? LEAGUE_SECTIONS : []),
+          ...(authorize(actor, "platform:admin").allow ? AI_SECTIONS : []),
           ...(authorize(actor, "media:manage").allow ? SUPER_SECTIONS : []),
         ].map((sec) => (
           <Link key={sec.href} href={sec.href} className={styles.hubTile}>

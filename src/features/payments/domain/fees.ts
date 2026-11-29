@@ -54,6 +54,19 @@ function pickOverride(overrideCents: number | null | undefined, editionAmount: {
   return cents === null ? { status: "missing" } : { status: "ready", cents };
 }
 
+export function resolveListedParticipantFee(input: {
+  category: ParticipantCategory;
+  teamPlayerFeeCents: number | null;
+  teamStaffFeeCents: number | null;
+  editionPlayerFee: { toString(): string } | number | null | undefined;
+  editionStaffFee: { toString(): string } | number | null | undefined;
+}): FeeResolution {
+  if (input.category === "STAFF") {
+    return pickOverride(input.teamStaffFeeCents, input.editionStaffFee);
+  }
+  return pickOverride(input.teamPlayerFeeCents, input.editionPlayerFee);
+}
+
 export function resolveParticipantFee(input: {
   category: ParticipantCategory;
   paymentMode: PaymentMode;
@@ -63,10 +76,7 @@ export function resolveParticipantFee(input: {
   editionStaffFee: { toString(): string } | number | null | undefined;
 }): FeeResolution {
   if (input.paymentMode === "TEAM") return { status: "not_due" };
-  if (input.category === "STAFF") {
-    return pickOverride(input.teamStaffFeeCents, input.editionStaffFee);
-  }
-  return pickOverride(input.teamPlayerFeeCents, input.editionPlayerFee);
+  return resolveListedParticipantFee(input);
 }
 
 export function resolveTeamFee(input: {

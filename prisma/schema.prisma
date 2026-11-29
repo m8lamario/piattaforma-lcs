@@ -203,6 +203,24 @@ enum EmailRecipientKind {
   GUARDIAN
 }
 
+enum AiEmailDraftStatus {
+  PENDING
+  SENT
+  CANCELLED
+}
+
+enum AiPlayerFixStatus {
+  PENDING
+  APPLIED
+  CANCELLED
+  REVERTED
+}
+
+enum AiEmailRecipientKind {
+  PLAYER
+  SCHOOL_REFERENT
+}
+
 model User {
   id               String              @id @default(cuid())
   email            String              @unique
@@ -246,6 +264,13 @@ model User {
   createdLeagueSupervisors  LeagueSupervisor[] @relation("LeagueSupervisorCreator")
   adminViewSessionsAsAdmin  AdminViewSession[] @relation("AdminViewActor")
   adminViewSessionsAsTarget AdminViewSession[] @relation("AdminViewTarget")
+  aiEmailDraftsCancelled    AiEmailDraft[]         @relation("AiEmailDraftCancelledBy")
+  aiEmailDraftsConfirmed    AiEmailDraft[]         @relation("AiEmailDraftConfirmedBy")
+  aiEmailDraftRecipients    AiEmailDraftRecipient[]
+  aiPlayerFixesApplied      AiPlayerFixProposal[]  @relation("AiPlayerFixAppliedBy")
+  aiPlayerFixesReverted     AiPlayerFixProposal[]  @relation("AiPlayerFixRevertedBy")
+  aiActionsConfirmed        AiAction[]             @relation("AiActionConfirmedBy")
+  aiActionsActor            AiAction[]             @relation("AiActionActor")
 
   @@index([lifecycleStatus])
 }
@@ -338,6 +363,7 @@ model PlayerProfile {
   documents        Document[]
   authorizations   GuardianAuthorization[]
   guardianTokens   GuardianLinkToken[]
+  aiFixProposals   AiPlayerFixProposal[]
 
   @@index([lastName, firstName])
 }
@@ -482,6 +508,7 @@ model Edition {
   bankTransfers TeamBankTransfer[]
   schoolAccessRequests SchoolRegistrationRequest[]
   leagueSupervisors    LeagueSupervisor[]
+  aiActions            AiAction[]
 
   @@unique([competitionId, year, name])
   @@index([competitionId])
@@ -513,6 +540,7 @@ model School {
 
   teams Team[]
   registrationRequests SchoolRegistrationRequest[]
+  aiActions AiAction[]
 
   @@index([name])
 }
@@ -1173,6 +1201,112 @@ model AdminViewSession {
   @@index([adminUserId, endedAt])
   @@index([targetUserId, startedAt])
   @@index([startedAt])
+}
+
+model AiEmailDraft {
+  id                   String             @id @default(cuid())
+  templateKey          String
+  subject              String
+  textBody             String
+  confirmationCodeHash String
+  codeAttempts         Int                @default(0)
+  status               AiEmailDraftStatus @default(PENDING)
+  expiresAt            DateTime
+  sentAt               DateTime?
+  cancelledAt          DateTime?
+  cancelledById        String?
+  confirmedById        String?
+  recipientCount       Int
+  previewText          String
+  variables            Json?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  cancelledBy User?                    @relation("AiEmailDraftCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  confirmedBy User?                    @relation("AiEmailDraftConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  recipients  AiEmailDraftRecipient[]
+
+  @@index([status, expiresAt])
+  @@index([createdAt])
+  @@index([cancelledById])
+  @@index([confirmedById])
+}
+
+model AiEmailDraftRecipient {
+  id              String               @id @default(cuid())
+  draftId         String
+  userId          String
+  kind            AiEmailRecipientKind
+  playerProfileId String?
+  schoolId        String?
+  emailMessageId  String?
+  createdAt       DateTime             @default(now())
+
+  draft AiEmailDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([draftId, userId])
+  @@index([userId])
+  @@index([schoolId])
+}
+
+model AiPlayerFixProposal {
+  id                   String             @id @default(cuid())
+  playerProfileId      String
+  beforeFirstName      String
+  beforeLastName       String
+  afterFirstName       String
+  afterLastName        String
+  motivo               String
+  confirmationCodeHash String
+  codeAttempts         Int                @default(0)
+  status               AiPlayerFixStatus  @default(PENDING)
+  expiresAt            DateTime
+  appliedAt            DateTime?
+  appliedById          String?
+  revertedAt           DateTime?
+  revertedById         String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  playerProfile PlayerProfile @relation(fields: [playerProfileId], references: [id], onDelete: Cascade)
+  appliedBy     User?         @relation("AiPlayerFixAppliedBy", fields: [appliedById], references: [id], onDelete: SetNull)
+  revertedBy    User?         @relation("AiPlayerFixRevertedBy", fields: [revertedById], references: [id], onDelete: SetNull)
+
+  @@index([playerProfileId, status])
+  @@index([status, expiresAt])
+  @@index([appliedById])
+  @@index([revertedById])
+}
+
+model AiAction {
+  id            String   @id @default(cuid())
+  toolName      String
+  isRead        Boolean  @default(true)
+  outcome       String
+  errorCode     String?
+  entityType    String?
+  entityId      String?
+  schoolId      String?
+  editionId     String?
+  confirmedById String?
+  actorUserId   String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  school      School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  edition     Edition? @relation(fields: [editionId], references: [id], onDelete: SetNull)
+  confirmedBy User?    @relation("AiActionConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  actor       User?    @relation("AiActionActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([toolName, createdAt])
+  @@index([schoolId, createdAt])
+  @@index([editionId, createdAt])
+  @@index([isRead, createdAt])
+  @@index([outcome, createdAt])
+  @@index([confirmedById])
+  @@index([actorUserId])
 }
 
 model RateLimitHit {

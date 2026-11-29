@@ -256,6 +256,12 @@ Documenti, consensi e token di consenso restano sulla Registration: edition e co
 
 Indici: `EmailMessage` status+queuedAt, purpose+queuedAt, userId, actorUserId, provider+providerMessageId, lastEventAt, notificationId.
 
+**AiEmailDraft** / **AiEmailDraftRecipient** — bozza MCP a due passaggi. `confirmationCodeHash`, TTL 24h, status PENDING|SENT|CANCELLED, `variables` Json senza CF. Un destinatario = un `User` già in piattaforma. L’invio crea `EmailMessage` con `idempotencyKey` `ai-draft:{draftId}:{userId}`.
+
+**AiPlayerFixProposal** — proposta nome/cognome. Before/after, motivo, hash codice, status PENDING|APPLIED|CANCELLED|REVERTED. Undo solo se i valori correnti coincidono ancora con after.
+
+**AiAction** — indice timeline `/admin/assistente`. `toolName`, `isRead`, `outcome`, `schoolId`/`editionId` opzionali, `confirmedById`. Niente CF, email, corpo o file in `metadata`.
+
 **AuditLog**
 
 - actorUserId nullable (sistema)
@@ -269,7 +275,7 @@ Indici: `EmailMessage` status+queuedAt, purpose+queuedAt, userId, actorUserId, p
 
 Indici: `actorUserId`, `entityType+entityId`, `createdAt`.
 
-**RateLimitHit** — `key`, `createdAt`. Sliding window per login, inviti, upload, reset password, CSV, MCP. Non è un store in-process. La chiave MCP è l’hash del Bearer, non il token.
+**RateLimitHit** — `key`, `createdAt`. Sliding window per login, inviti, upload, reset password, CSV, MCP. Non è un store in-process. La chiave MCP è l’hash del Bearer, non il token. Prepare/send/fix MCP hanno finestre dedicate.
 
 ## 11. Indici previsti
 
