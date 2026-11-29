@@ -256,7 +256,7 @@ Documenti, consensi e token di consenso restano sulla Registration: edition e co
 
 Indici: `EmailMessage` status+queuedAt, purpose+queuedAt, userId, actorUserId, provider+providerMessageId, lastEventAt, notificationId.
 
-**AiEmailDraft** / **AiEmailDraftRecipient** — bozza MCP a due passaggi. `confirmationCodeHash`, TTL 24h, status PENDING|SENT|CANCELLED, `variables` Json senza CF. Un destinatario = un `User` già in piattaforma. L’invio crea `EmailMessage` con `idempotencyKey` `ai-draft:{draftId}:{userId}`.
+**AiEmailDraft** / **AiEmailDraftRecipient** — bozza MCP a due passaggi. `confirmationCodeHash`, TTL 24h, status PENDING|SENT|CANCELLED, `variables` Json senza CF. Un destinatario = un `User` già in piattaforma. Massimo 2000 destinatari; `prepare` restituisce `n_destinatari` e un campione. L’invio crea `EmailMessage` con `idempotencyKey` `ai-draft:{draftId}:{userId}` a lotti; su ogni riga `sendStatus` PENDING|SENT|FAILED. Un secondo `send_email` non rimanda.
 
 **AiPlayerFixProposal** — proposta nome/cognome. Before/after, motivo, hash codice, status PENDING|APPLIED|CANCELLED|REVERTED. Undo solo se i valori correnti coincidono ancora con after.
 

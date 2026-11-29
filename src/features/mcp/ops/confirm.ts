@@ -2,7 +2,9 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 
 export const AI_CONFIRM_TTL_MS = 24 * 60 * 60 * 1000;
 export const AI_CONFIRM_MAX_ATTEMPTS = 5;
-export const AI_EMAIL_MAX_RECIPIENTS = 200;
+export const AI_EMAIL_MAX_RECIPIENTS = 2000;
+export const AI_EMAIL_PREVIEW_SAMPLE = 20;
+export const AI_EMAIL_SEND_BATCH = 25;
 export const AI_REVIEW_TEXT_MAX = 500;
 
 export function createAiConfirmationCode() {
