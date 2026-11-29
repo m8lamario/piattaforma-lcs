@@ -128,6 +128,36 @@ export function defaultEmailTemplates(): Record<EmailTemplateKey, EmailTemplateS
       subject: it.emailLeagueActivateSubject,
       textBody: it.emailLeagueActivateText,
     },
+    CERTIFICATO_SEGNALATO: {
+      key: "CERTIFICATO_SEGNALATO",
+      subject: it.emailCertificatoSegnalatoSubject,
+      textBody: it.emailCertificatoSegnalatoText,
+    },
+    CERTIFICATO_MANCANTE: {
+      key: "CERTIFICATO_MANCANTE",
+      subject: it.emailCertificatoMancanteSubject,
+      textBody: it.emailCertificatoMancanteText,
+    },
+    CERTIFICATO_IN_SCADENZA: {
+      key: "CERTIFICATO_IN_SCADENZA",
+      subject: it.emailCertificatoInScadenzaSubject,
+      textBody: it.emailCertificatoInScadenzaText,
+    },
+    LIBERATORIA_MANCANTE: {
+      key: "LIBERATORIA_MANCANTE",
+      subject: it.emailLiberatoriaMancanteSubject,
+      textBody: it.emailLiberatoriaMancanteText,
+    },
+    LIBERATORIE_AGGIORNATE: {
+      key: "LIBERATORIE_AGGIORNATE",
+      subject: it.emailLiberatorieAggiornateSubject,
+      textBody: it.emailLiberatorieAggiornateText,
+    },
+    COMUNICAZIONE_GENERALE: {
+      key: "COMUNICAZIONE_GENERALE",
+      subject: it.emailComunicazioneGeneraleSubject,
+      textBody: it.emailComunicazioneGeneraleText,
+    },
     MANUAL: {
       key: "MANUAL",
       subject: it.emailManualSubject,

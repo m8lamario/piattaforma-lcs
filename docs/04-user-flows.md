@@ -159,7 +159,7 @@ Fuori dalla finestra `registrationOpensAt`/`registrationClosesAt`: il link di sq
 3. Metadata persistiti; blob privato.
 4. Stato `UPLOADED` → `PROCESSING` → `PREVALIDATED` o `PENDING_REVIEW`. L’idoneità resta solo dopo `APPROVED`.
 5. Solo `MEDICAL_REVIEWER` e Super Admin aprono il file via signed URL (TTL breve), audit `DOCUMENT_VIEW`. Org Admin e rappresentante vedono lo stato. L’ispezione automatica scrive `DOCUMENT_INSPECT` senza testo del file.
-6. Approve oppure reject + motivo obbligatorio (incluso «contenuto sanitario eccedente il certificato richiesto») da `PENDING_REVIEW` o `PREVALIDATED` → giocatore vede CTA “carica di nuovo”. La pre-validazione locale (text layer PDF) segnala anomalie e **non** approva né rifiuta. Un agente MCP, se abilitato, può approvare i casi chiari (con date) o segnalare «da verificare manualmente»; **non rifiuta**. Sul non agonistico la data sul foglio è quella della visita e vale un anno da quel giorno; sull’agonistico la scadenza è quella scritta. Il rifiuto e l’annullamento di un’approvazione AI restano umani. Un certificato segnalato o rimesso in coda non torna all’AI.
+6. Approve oppure reject + motivo obbligatorio (incluso «contenuto sanitario eccedente il certificato richiesto») da `PENDING_REVIEW` o `PREVALIDATED` → giocatore vede CTA “carica di nuovo”. La pre-validazione locale (text layer PDF) segnala anomalie e **non** approva né rifiuta. Un agente MCP, se abilitato, può approvare i casi chiari (con date) o segnalare «da verificare manualmente»; **non rifiuta**. Sul non agonistico la data sul foglio è quella della visita e vale un anno da quel giorno; sull’agonistico la scadenza è quella scritta. Con `MCP_OPS_ENABLED` l’agente può leggere scuole e pagamenti, preparare email e proporre correzioni di nome/cognome: l’invio e l’applicazione restano a conferma (codice 24h o superadmin in `/admin/assistente`). Il rifiuto e l’annullamento di un’approvazione AI restano umani. Un certificato segnalato o rimesso in coda non torna all’AI.
 7. Replace: il documento precedente passa a `REPLACED`. Il blob sostituito o rifiutato si cancella dallo storage; la riga di esito resta (`blobPurgedAt`).
 8. A 90 giorni da `Edition.endsAt` (e in anticipo sul ritiro) il job di retention cancella il file approvato e conserva l’esito di verifica. `EXPIRED` quando `expiresAt` è passato.
 
@@ -177,6 +177,10 @@ Admin lista registrazioni filtrabili per edizione, squadra, stato.
 - `CHANGES_REQUESTED` se un requisito è rifiutato.
 - `APPROVED` quando tutti i requisiti required sono ok **e** il pagamento dovuto è coperto (proiezione del motore, niente bottone admin “approva iscrizione”).
 - `WITHDRAWN` se giocatore o staff ritira: i dati restano; non è un delete-all (OD-029).
+
+## 6b. Assistente AI
+
+`/admin/assistente` è solo Super Admin (`platform:admin`). Timeline delle azioni MCP (letture nascoste salvo filtro), contatori (approvati/segnalati oggi e settimana `Europe/Rome`, email inviate, proposte aperte, errori), conferma o annullo delle bozze email, applicazione/annullo/undo delle correzioni nome-cognome, export CSV. Org Admin non vede la voce. L’agente non scrive il foglio Google: legge `payment_id` e l’upsert in colonna U resta fuori da questa repo.
 
 ## 7. Pagamento
 

@@ -6,6 +6,7 @@ import {
   listPendingCertificatesForAi,
   type RequestTrace,
 } from "@/features/documents/data/aiReview";
+import { recordAiAction } from "@/features/mcp/data/actions";
 import { formatDateOnly } from "@/features/players/domain/dates";
 import {
   APPROVE_DESCRIPTION,
@@ -128,6 +129,15 @@ export function registerCertificateReviewTools(server: McpServer, trace: Request
         trace,
       });
       if (!result.ok) return fromReason(result.reason);
+      await recordAiAction({
+        toolName: "approve_certificate",
+        isRead: false,
+        outcome: "ok",
+        entityType: "Document",
+        entityId: result.documentId,
+        metadata: { expiryComputed: result.expiryComputed },
+        trace,
+      });
       return jsonResult({
         certificate_id: result.documentId,
         status: "approvato",
@@ -149,6 +159,14 @@ export function registerCertificateReviewTools(server: McpServer, trace: Request
     async ({ certificate_id, motivo }) => {
       const result = await flagCertificateByAi({ certificateId: certificate_id, motivo, trace });
       if (!result.ok) return fromReason(result.reason);
+      await recordAiAction({
+        toolName: "flag_certificate",
+        isRead: false,
+        outcome: "ok",
+        entityType: "Document",
+        entityId: result.documentId,
+        trace,
+      });
       return jsonResult({
         certificate_id: result.documentId,
         status: "da_verificare_manualmente",

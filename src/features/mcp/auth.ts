@@ -14,6 +14,10 @@ export function readMcpAuthConfig(
   return { enabled: true, token };
 }
 
+export function isMcpOpsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.MCP_OPS_ENABLED === "true" && readMcpAuthConfig(env) !== null;
+}
+
 export function bearerTokenFromHeader(header: string | null): string | null {
   if (!header) return null;
   const match = /^Bearer (.+)$/i.exec(header);

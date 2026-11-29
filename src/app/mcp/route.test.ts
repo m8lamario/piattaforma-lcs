@@ -6,6 +6,8 @@ describe("route MCP certificati", () => {
   it("richiede Bearer e non espone un tool di rifiuto", () => {
     const route = readFileSync(path.join(process.cwd(), "src/app/mcp/route.ts"), "utf8");
     const tools = readFileSync(path.join(process.cwd(), "src/features/mcp/tools.ts"), "utf8");
+    const server = readFileSync(path.join(process.cwd(), "src/features/mcp/server.ts"), "utf8");
+    const ops = readFileSync(path.join(process.cwd(), "src/features/mcp/ops/tools.ts"), "utf8");
     const data = readFileSync(path.join(process.cwd(), "src/features/documents/data/aiReview.ts"), "utf8");
     expect(route).toContain("authorizeMcpBearer");
     expect(route).toContain("mcpUnauthorizedResponse");
@@ -21,5 +23,13 @@ describe("route MCP certificati", () => {
     expect(data).not.toMatch(/decision:\s*"REJECTED"/);
     expect(data).toContain('status: "APPROVED"');
     expect(data).toContain('aiReviewState: "FLAGGED"');
+    expect(server).toContain("isMcpOpsEnabled");
+    expect(server).toContain("registerOpsTools");
+    expect(ops).toContain("list_schools");
+    expect(ops).toContain("list_payments");
+    expect(ops).toContain("prepare_email");
+    expect(ops).toContain("propose_player_fix");
+    expect(ops).not.toContain("reject_certificate");
+    expect(ops).not.toMatch(/delete_/);
   });
 });

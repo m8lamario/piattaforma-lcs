@@ -178,6 +178,22 @@ describe("template email", () => {
         activateUrl: "https://hub.test/attiva-supervisore/token",
         scadenza: "21 ottobre 2026, 18:00",
       },
+      CERTIFICATO_SEGNALATO: {
+        nome: "Anna",
+        summary: "Timbro illeggibile",
+        body: "Carica di nuovo un certificato valido dalla tua area personale.",
+        areaUrl: "https://hub.test/area",
+      },
+      CERTIFICATO_MANCANTE: { nome: "Anna", body: "Carica il certificato.", areaUrl: "https://hub.test/area" },
+      CERTIFICATO_IN_SCADENZA: {
+        nome: "Anna",
+        scadenza: "15 maggio 2026",
+        body: "Rinnova il certificato.",
+        areaUrl: "https://hub.test/area",
+      },
+      LIBERATORIA_MANCANTE: { nome: "Anna", body: "Completa le liberatorie.", areaUrl: "https://hub.test/area" },
+      LIBERATORIE_AGGIORNATE: { nome: "Anna", body: "Altri aggiornamenti in arrivo.", areaUrl: "https://hub.test/area" },
+      COMUNICAZIONE_GENERALE: { title: "Avviso", body: "Testo operativo", areaUrl: "https://hub.test/area" },
       MANUAL: { title: "Avviso", body: "Testo operativo", link: "https://hub.test/area" },
     };
 

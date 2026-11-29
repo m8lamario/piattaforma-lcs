@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/admin/media-partner", labelKey: "navAdminMediaPartners", superOnly: true },
   { href: "/admin/utenti", labelKey: "navAdminUsers", superOnly: true },
   { href: "/admin/visualizzazioni", labelKey: "navAdminViews", superOnly: true },
+  { href: "/admin/assistente", labelKey: "navAdminAi", superOnly: true },
   { href: "/admin/audit", labelKey: "navAdminAudit" },
   { href: "/admin/informative", labelKey: "navAdminLegal" },
 ] as const;
