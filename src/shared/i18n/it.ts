@@ -1621,9 +1621,10 @@ export const it = {
   emailLiberatoriaMancanteIntro: "Ciao {{nome}}, manca ancora il passo delle liberatorie.",
   emailLiberatorieAggiornateSubject: "Liberatorie aggiornate",
   emailLiberatorieAggiornateText:
-    "Ciao {{nome}},\n\nLe liberatorie sono state aggiornate. Altri aggiornamenti arriveranno in area personale.\n\n{{body}}\n\n{{areaUrl}}",
+    "Ciao {{nome}}, ti informiamo che le liberatorie della Lega Calcio Studenti sono state modificate. Puoi rivedere i consensi che hai dato e, se vuoi, modificarli in qualsiasi momento dall'apposita sezione della tua area personale. Nei prossimi giorni ti invieremo altri aggiornamenti. Lo staff LCS\n\n{{areaUrl}}",
   emailLiberatorieAggiornatePreheader: "Aggiornamento liberatorie",
-  emailLiberatorieAggiornateIntro: "Ciao {{nome}}, le liberatorie sono state aggiornate.",
+  emailLiberatorieAggiornateIntro:
+    "Ciao {{nome}}, ti informiamo che le liberatorie della Lega Calcio Studenti sono state modificate. Puoi rivedere i consensi che hai dato e, se vuoi, modificarli in qualsiasi momento dall'apposita sezione della tua area personale. Nei prossimi giorni ti invieremo altri aggiornamenti. Lo staff LCS",
   emailComunicazioneGeneraleSubject: "{{title}}",
   emailComunicazioneGeneraleText: "{{body}}\n\n{{areaUrl}}",
   emailComunicazioneGeneralePreheader: "Comunicazione di servizio",
@@ -1715,6 +1716,7 @@ export const it = {
   emailLabelDocuments: "Documenti e scelte",
   emailLabelSchool: "Scuola",
   emailCtaOpenArea: "Apri l’area personale",
+  emailCtaOpenConsents: "Apri i consensi",
   emailCtaEnterCode: "Apri la pagina di verifica",
   emailCtaResetPassword: "Scegli una nuova password",
   emailCtaOpenInvite: "Apri l’invito",

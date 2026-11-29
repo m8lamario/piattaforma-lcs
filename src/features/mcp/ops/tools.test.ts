@@ -55,6 +55,7 @@ describe("contratto tool MCP", () => {
     expect(on).toContain("get_payments_summary");
     expect(on).toContain("prepare_email");
     expect(on).toContain("send_email");
+    expect(on).toContain("find_player");
     expect(on).toContain("propose_player_fix");
     expect(on).toContain("apply_player_fix");
     expect(on.some((name) => name.startsWith("reject_") || name.startsWith("delete_"))).toBe(false);

@@ -56,8 +56,8 @@ export const paymentsSummarySchema = z.object({
 
 export const prepareEmailSchema = z.object({
   destinatari: z.object({
-    tipo: z.enum(["player", "school_referent", "segment"]),
-    ids: z.array(z.string().min(1).max(64)).max(200).optional(),
+    tipo: z.enum(["player", "school_referent", "segment", "all_players"]),
+    ids: z.array(z.string().min(1).max(64)).max(2000).optional(),
     filtro: z
       .object({
         school_id: z.string().min(1).max(64).optional(),
@@ -71,6 +71,11 @@ export const prepareEmailSchema = z.object({
   oggetto: z.string().min(1).max(180).optional(),
   corpo: z.string().min(1).max(4000).optional(),
   variabili: z.record(z.string(), z.string()).optional(),
+  test_recipient_player_id: z.string().min(1).max(64).optional(),
+});
+
+export const findPlayerSchema = z.object({
+  query: z.string().min(1).max(80),
 });
 
 export const sendEmailSchema = z.object({

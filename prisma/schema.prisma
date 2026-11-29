@@ -221,6 +221,12 @@ enum AiEmailRecipientKind {
   SCHOOL_REFERENT
 }
 
+enum AiEmailRecipientSendStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 model User {
   id               String              @id @default(cuid())
   email            String              @unique
@@ -1240,6 +1246,8 @@ model AiEmailDraftRecipient {
   playerProfileId String?
   schoolId        String?
   emailMessageId  String?
+  sendStatus      AiEmailRecipientSendStatus @default(PENDING)
+  sendError       String?
   createdAt       DateTime             @default(now())
 
   draft AiEmailDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)

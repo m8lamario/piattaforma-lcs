@@ -14,6 +14,7 @@ import {
 } from "@/features/mcp/data/payments";
 import {
   cancelEmailDraft,
+  findPlayersForAi,
   getEmailDraftForAi,
   listEmailDraftsForAi,
   prepareEmailForAi,
@@ -31,6 +32,7 @@ import {
   applyPlayerFixSchema,
   draftIdSchema,
   emptyOpsSchema,
+  findPlayerSchema,
   getPaymentSchema,
   getSchoolStatusSchema,
   listIncompletePlayersSchema,
@@ -62,7 +64,8 @@ const REASON_COPY: Record<string, { code: string; message: string }> = {
   not_found: { code: "NOT_FOUND", message: "Risorsa non trovata." },
   invalid_template: { code: "INVALID_TEMPLATE", message: "Template email non valido." },
   text_required: { code: "TEXT_REQUIRED", message: "Oggetto e corpo sono obbligatori per la comunicazione generale." },
-  too_many: { code: "TOO_MANY_RECIPIENTS", message: "Massimo 200 destinatari per bozza." },
+  too_many: { code: "TOO_MANY_RECIPIENTS", message: "Massimo 2000 destinatari per bozza." },
+  query_too_short: { code: "TEXT_REQUIRED", message: "Indica almeno due caratteri (email o nome)." },
   no_recipients: { code: "NO_RECIPIENTS", message: "Nessun destinatario in piattaforma per questo filtro." },
   expired: { code: "EXPIRED", message: "La bozza o la proposta è scaduta. Preparane una nuova." },
   already_done: { code: "ALREADY_DONE", message: "Operazione già completata." },
@@ -233,7 +236,7 @@ export function registerOpsTools(server: McpServer, trace: RequestTrace = {}) {
     {
       title: "Prepara email",
       description:
-        "Crea una bozza. Non invia. Restituisce draft_id, anteprima e confirmation_code (24h). Destinatari solo account in piattaforma. Massimo 200.",
+        "Crea una bozza. Non invia. Restituisce draft_id, n_destinatari, campione, anteprima (segnaposto già sostituiti sul primo destinatario) e confirmation_code (24h). destinatari.ids con tipo player: PlayerProfile.id o User.id, senza duplicati. tipo school_referent: school_id, oppure ometti ids per tutti i referenti dell’edizione attiva (o filtro.school_id). tipo all_players: tutti gli iscritti (edizione opzionale). tipo segment senza tipo_mancanza: tutti gli iscritti del filtro scuola/edizione; con tipo_mancanza: solo incompleti. test_recipient_player_id: bozza identica a un solo iscritto. Massimo 2000. Segnaposto in oggetto/corpo: {{nome}} {{cognome}} {{scuola}} {{link_area}} (anche {nome}). Se passi corpo, sostituisce interamente il testo del template (restano layout, firma e link area).",
       inputSchema: prepareEmailSchema,
     },
     async (args) => {
@@ -245,6 +248,7 @@ export function registerOpsTools(server: McpServer, trace: RequestTrace = {}) {
         oggetto: args.oggetto,
         corpo: args.corpo,
         variabili: args.variabili,
+        testRecipientPlayerId: args.test_recipient_player_id,
         trace,
       });
       if (!result.ok) return fail("prepare_email", result.reason, trace);
@@ -264,7 +268,29 @@ export function registerOpsTools(server: McpServer, trace: RequestTrace = {}) {
       if (!allowed) return fail("send_email", "rate_limited", trace);
       const result = await sendEmailDraft({ draftId: draft_id, confirmationCode: confirmation_code, trace });
       if (!result.ok) return fail("send_email", result.reason, trace, { entityId: draft_id });
-      return jsonResult({ draft_id: result.draft_id, status: result.status, idempotent: result.idempotent });
+      return jsonResult({
+        draft_id: result.draft_id,
+        status: result.status,
+        idempotent: result.idempotent,
+        n_destinatari: result.n_destinatari,
+        n_inviati: result.n_inviati,
+        n_falliti: result.n_falliti,
+      });
+    },
+  );
+
+  server.registerTool(
+    "find_player",
+    {
+      title: "Cerca iscritto",
+      description:
+        "Cerca un iscritto per email o nome. Restituisce player_id, user_id, nome, scuola e email mascherata. Nessun CF o telefono. Serve per gli invii di prova.",
+      inputSchema: findPlayerSchema,
+    },
+    async ({ query }) => {
+      const result = await findPlayersForAi({ query, trace });
+      if (!result.ok) return fail("find_player", result.reason, trace);
+      return jsonResult({ players: result.players });
     },
   );
 

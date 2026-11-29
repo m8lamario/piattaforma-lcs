@@ -375,3 +375,20 @@ export async function loadIncompletePlayerIds(input: {
   if (!listed.ok) return listed;
   return { ok: true as const, playerIds: [...new Set(listed.players.map((row) => row.player_id))] };
 }
+
+export async function loadEnrolledPlayerIds(input: { schoolId?: string; edizione?: string }) {
+  const editions = await resolveEditionIds(input.edizione);
+  if (!editions.ok) return editions;
+  if (editions.ids.length === 0) return { ok: true as const, playerIds: [] as string[] };
+  const rows = await prisma.registration.findMany({
+    where: {
+      status: { notIn: INACTIVE },
+      team: {
+        editionId: { in: editions.ids },
+        ...(input.schoolId ? { schoolId: input.schoolId } : {}),
+      },
+    },
+    select: { playerProfileId: true },
+  });
+  return { ok: true as const, playerIds: [...new Set(rows.map((row) => row.playerProfileId))] };
+}

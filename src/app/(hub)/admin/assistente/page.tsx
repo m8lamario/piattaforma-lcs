@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+
+export const maxDuration = 300;
 import { AiAssistantPanel } from "@/features/admin/ui/AiAssistantPanel";
 import {
   aiAssistantCounters,

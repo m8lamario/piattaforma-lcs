@@ -9,6 +9,7 @@ import {
 import { mcpHandler } from "@/features/mcp/server";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 async function handle(request: Request) {
   if (!authorizeMcpBearer(request.headers.get("authorization"), readMcpAuthConfig())) {
