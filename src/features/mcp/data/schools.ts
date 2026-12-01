@@ -127,7 +127,7 @@ export async function loadOpsSchools(editionIds: string[], now = new Date()): Pr
   if (editionIds.length === 0) return [];
   const [teams, teamPaid] = await Promise.all([
     prisma.team.findMany({
-      where: { editionId: { in: editionIds } },
+      where: { editionId: { in: editionIds }, status: "ACTIVE", school: { status: "ACTIVE" } },
       select: rosterSelect,
       orderBy: [{ edition: { name: "asc" } }, { school: { name: "asc" } }],
     }) as unknown as Promise<TeamRosterRow[]>,

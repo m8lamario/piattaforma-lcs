@@ -58,6 +58,10 @@ describe("contratto tool MCP", () => {
     expect(on).toContain("find_player");
     expect(on).toContain("propose_player_fix");
     expect(on).toContain("apply_player_fix");
+    expect(on).toContain("prepare_school_merge");
+    expect(on).toContain("execute_school_merge");
+    expect(on).toContain("add_school_referent");
+    expect(on).toContain("execute_add_school_referent");
     expect(on.some((name) => name.startsWith("reject_") || name.startsWith("delete_"))).toBe(false);
   });
 });

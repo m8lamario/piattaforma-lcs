@@ -30,6 +30,9 @@ describe("route MCP certificati", () => {
     expect(ops).toContain("prepare_email");
     expect(ops).toContain("find_player");
     expect(ops).toContain("propose_player_fix");
+    expect(ops).toContain("prepare_school_merge");
+    expect(ops).toContain("execute_school_merge");
+    expect(ops).toContain("add_school_referent");
     expect(ops).not.toContain("reject_certificate");
     expect(ops).not.toMatch(/delete_/);
   });

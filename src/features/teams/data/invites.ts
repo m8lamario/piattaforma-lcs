@@ -15,6 +15,14 @@ import { createInviteToken, hashInviteToken } from "../domain/token";
 
 type DbTransaction = Prisma.TransactionClient;
 
+async function followMergedTeam<T extends { id: string; mergedIntoTeamId: string | null }>(
+  team: T | null,
+  reload: (id: string) => Promise<T | null>,
+) {
+  if (!team?.mergedIntoTeamId || team.mergedIntoTeamId === team.id) return team;
+  return reload(team.mergedIntoTeamId);
+}
+
 const OPEN_REGISTRATION = { notIn: ["WITHDRAWN", "REMOVED"] as ("WITHDRAWN" | "REMOVED")[] };
 
 export function isConstraintError(error: unknown, marker: string) {
@@ -349,10 +357,12 @@ export async function attachExistingUserToInvite(input: {
 }
 
 export async function findTeamByRegistrationToken(token: string) {
-  return prisma.team.findUnique({
+  const include = { edition: { include: { competition: true } } } as const;
+  const team = await prisma.team.findUnique({
     where: { registrationToken: token },
-    include: { edition: { include: { competition: true } } },
+    include,
   });
+  return followMergedTeam(team, (id) => prisma.team.findUnique({ where: { id }, include }));
 }
 
 async function lockTeamRow(tx: DbTransaction, teamId: string) {
@@ -452,10 +462,12 @@ export async function createAccountFromTeamLink(input: {
 }) {
   const email = input.email.toLowerCase();
   return prisma.$transaction(async (tx) => {
-    const team = await tx.team.findUnique({
+    const include = { edition: true } as const;
+    const found = await tx.team.findUnique({
       where: { registrationToken: input.token },
-      include: { edition: true },
+      include,
     });
+    const team = await followMergedTeam(found, (id) => tx.team.findUnique({ where: { id }, include }));
     if (!team) return { ok: false as const, reason: "invalid" as const };
 
     const existing = await tx.user.findUnique({ where: { email } });
@@ -500,7 +512,8 @@ export async function attachExistingUserToTeamLink(input: {
   category: ParticipantCategory;
 }) {
   return prisma.$transaction(async (tx) => {
-    const team = await tx.team.findUnique({ where: { registrationToken: input.token } });
+    const found = await tx.team.findUnique({ where: { registrationToken: input.token } });
+    const team = await followMergedTeam(found, (id) => tx.team.findUnique({ where: { id } }));
     if (!team) return { ok: false as const, reason: "invalid" as const };
 
     const user = await tx.user.findUnique({ where: { id: input.userId } });
