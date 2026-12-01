@@ -38,6 +38,7 @@ Lo scope dell’organizer è la competition intera, non una singola edition. `au
 | Invitare rappresentante | no | no | sì | no | sì |
 | Vedere/scaricare file certificato | solo il proprio via signed URL | **no** | **no** | sì + audit | sì + audit |
 | Approvare/rifiutare documento | no | no | no | sì | sì |
+| Caricare certificato al posto del giocatore (`document:upload_for_player`) | no | no | no | no | sì, già approvato |
 | Pagare quota individuale | se paymentMode lo richiede | no (salvo anche player) | no | no | no |
 | Pagare quota squadra | no | se paymentMode TEAM/BOTH | sì override | no | sì |
 | Pubblicare informative | no | no | sì | no | sì |
@@ -84,6 +85,7 @@ type Action =
   | "document:read_status"
   | "document:read_file"
   | "document:review"
+  | "document:upload_for_player"
   | "team:invite"
   | "team:read"
   | "team:update_roster"
@@ -119,9 +121,9 @@ Nessun bypass `if (role === SUPER_ADMIN) return true` sparso nelle pagine: il su
 - Il form `/richiedi-accesso` non concede ruoli. Approvare o rifiutare richiede `admin:manage`. Il richiedente non può auto-approvarsi né ricevere `ORGANIZATION_ADMIN` / `SUPER_ADMIN`.
 - Il codice invito giocatore non concede admin né ruolo rappresentante.
 - Le API admin vivono sotto `/admin` **e** sotto check ruolo, entrambi necessari.
-- `staff:invite` e `admin:manage` per Org/Super Admin; `platform:admin`, `user:delete`, `user:anonymize`, `email:compose`, `media:manage`, `fee:manage`, `payment:record_transfer` solo Super Admin. `fee:manage` crea e modifica le quote di edizione e di squadra. `payment:record_transfer` registra un bonifico di squadra.
+- `staff:invite` e `admin:manage` per Org/Super Admin; `platform:admin`, `user:delete`, `user:anonymize`, `email:compose`, `media:manage`, `fee:manage`, `payment:record_transfer`, `document:upload_for_player` solo Super Admin. `fee:manage` crea e modifica le quote di edizione e di squadra. `payment:record_transfer` registra un bonifico di squadra. `document:upload_for_player` carica il certificato sulla scheda giocatore e lo chiude come `APPROVED`.
 - `media:verify` per account Media Partner attivo sulla competition della risorsa; Super Admin per supporto. Org Admin, revisore, rappresentante e giocatore: no.
-- `document:read_file` e `document:review` per il titolare (proprio file), `MEDICAL_REVIEWER` e Super Admin. Org Admin e rappresentante: solo `document:read_status`.
+- `document:read_file` e `document:review` per il titolare (proprio file), `MEDICAL_REVIEWER` e Super Admin. Org Admin e rappresentante: solo `document:read_status`. `document:upload_for_player` solo Super Admin.
 - L’agente MCP non è un ruolo `UserRole`. Autenticazione Bearer di sistema (`actorKind SYSTEM`, `actorRole MCP_REVIEW`). Può elencare e leggere i file ancora in coda AI, approvare (con data visita e, se agonistico, scadenza scritta) o segnalare. Non rifiuta. Con `MCP_OPS_ENABLED` legge scuole (senza PII sensibile) e pagamenti (email/CF/fatturazione per il foglio), cerca iscritti (`find_player`), prepara email (fino a 2000 destinatari, `all_players` / referenti senza ids, prova con `test_recipient_player_id`) e proposte anagrafiche. Invio e applicazione: confirmation_code o sessione `platform:admin` in `/admin/assistente`. L’annullamento di un’approvazione AI richiede `document:review`.
 - `email:read` e `email:send` allo staff (Org Admin / Super Admin). Rep, giocatore, organizer e revisore certificati no.
 - `team:remove_player` scoped a `teamId`: il rappresentante non tocca altre squadre né account altrui.

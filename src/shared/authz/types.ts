@@ -17,6 +17,7 @@ export const ACTIONS = [
   "document:read_status",
   "document:read_file",
   "document:review",
+  "document:upload_for_player",
   "team:invite",
   "team:read",
   "team:update_roster",

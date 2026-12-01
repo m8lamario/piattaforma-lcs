@@ -304,6 +304,16 @@ export const it = {
   adminApprove: "Approva",
   adminExpiry: "Scadenza letta sul certificato",
   adminExpiryRequired: "Per approvare indica la data di scadenza, successiva a oggi.",
+  adminVisitDate: "Data della visita",
+  adminVisitDateRequired: "Indica la data della visita, non successiva a oggi.",
+  adminVisitDateHelpNON_COMPETITIVE: "La scadenza è un anno da questa data.",
+  adminUploadForPlayerTitle: "Carica il certificato al posto del giocatore",
+  adminUploadForPlayerHelp:
+    "Il file viene salvato sull’iscrizione del giocatore e risulta approvato. La revisione successiva non è necessaria.",
+  adminUploadForPlayerReplace:
+    "Se è già presente un certificato, questo file lo sostituisce e il nuovo risulta approvato.",
+  adminUploadForPlayerSubmit: "Carica e approva",
+  adminUploadForPlayerPending: "Caricamento in corso…",
   adminReject: "Rifiuta",
   adminRejectReason: "Motivo del rifiuto (obbligatorio)",
   adminRejectReasonRequired: "Per rifiutare devi indicare un motivo visibile al giocatore.",
@@ -1071,6 +1081,8 @@ export const it = {
   errorFORBIDDEN_TEAM_INVITE: "Non puoi invitare giocatori in questa squadra.",
   errorFORBIDDEN_TEAM_MANAGE: "Non puoi gestire questa squadra.",
   errorFORBIDDEN_DOCUMENT_FILE: "Documento non disponibile.",
+  errorFORBIDDEN_DOCUMENT_UPLOAD_FOR_PLAYER:
+    "Solo un Super Admin può caricare il certificato al posto del giocatore.",
   errorFORBIDDEN_PAYMENT_PLAYER: "Non puoi pagare questa iscrizione.",
   errorFORBIDDEN_PAYMENT_TEAM: "Solo il rappresentante può pagare per la squadra.",
   errorFORBIDDEN_STAFF_INVITE: "Non puoi invitare un rappresentante.",

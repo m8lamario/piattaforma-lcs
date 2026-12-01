@@ -67,6 +67,7 @@ const SUPER_ONLY: Action[] = [
   "fee:manage",
   "payment:record_transfer",
   "user:view_as",
+  "document:upload_for_player",
 ];
 const ORG_ADMIN_DENIED: Action[] = [...SUPER_ONLY, "document:read_file", "document:review", "media:verify"];
 
@@ -90,7 +91,9 @@ export function authorize(
           ? "Il file del certificato è riservato al revisore."
           : action === "user:view_as"
             ? "Solo un Super Admin può visualizzare un account."
-            : "Solo Super Admin può gestire la piattaforma.",
+            : action === "document:upload_for_player"
+              ? "Solo un Super Admin può caricare il certificato al posto del giocatore."
+              : "Solo Super Admin può gestire la piattaforma.",
       );
     }
     return { allow: true };
@@ -114,6 +117,7 @@ export function authorize(
     case "fee:manage":
     case "payment:record_transfer":
     case "document:review":
+    case "document:upload_for_player":
     case "staff:invite":
     case "email:read":
     case "email:send":

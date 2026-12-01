@@ -143,6 +143,19 @@ describe("authorize deny-by-default", () => {
     expect(authorize(superAdmin, "document:read_file", ownDoc).allow).toBe(true);
   });
 
+  it("riserva il caricamento certificato al posto del giocatore al super admin", () => {
+    const reviewer: Actor = {
+      userId: "reviewer-1",
+      roles: [{ role: "MEDICAL_REVIEWER" }],
+      membershipTeamIds: [],
+    };
+    expect(authorize(superAdmin, "document:upload_for_player", ownDoc).allow).toBe(true);
+    expect(authorize(orgAdmin, "document:upload_for_player", ownDoc).allow).toBe(false);
+    expect(authorize(reviewer, "document:upload_for_player", ownDoc).allow).toBe(false);
+    expect(authorize(player, "document:upload_for_player", ownDoc).allow).toBe(false);
+    expect(authorize(rep, "document:upload_for_player", ownDoc).allow).toBe(false);
+  });
+
   it("nega al giocatore ritiro e maglia altrui, consente il proprio ritiro", () => {
     expect(authorize(player, "registration:withdraw", ownDoc).allow).toBe(true);
     expect(authorize(otherPlayer, "registration:withdraw", ownDoc).allow).toBe(false);

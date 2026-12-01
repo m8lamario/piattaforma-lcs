@@ -9,6 +9,7 @@ Deny-by-default. Verso player/rep: 404 opaco su file medici (`FORBIDDEN_DOCUMENT
 | FORBIDDEN_TEAM_INVITE | AUTHZ | team:invite denied | Non rep/admin del team | Non puoi invitare giocatori in questa squadra | Nessuno | `createInviteAction` |
 | FORBIDDEN_TEAM_MANAGE | AUTHZ | team manage denied | Scope team errato | Non puoi gestire questa squadra | Nessuno | `requireTeamAction` |
 | FORBIDDEN_DOCUMENT_FILE | AUTHZ | document:read_file denied | Rep o IDOR | Documento non disponibile | Nessuno | signed URL |
+| FORBIDDEN_DOCUMENT_UPLOAD_FOR_PLAYER | AUTHZ | document:upload_for_player denied | Non Super Admin | Solo un Super Admin può caricare il certificato al posto del giocatore | Nessuno | `uploadMedicalCertificateForPlayerAction` |
 | FORBIDDEN_PAYMENT_PLAYER | AUTHZ | payment:create_player denied | Non owner | Non puoi pagare questa iscrizione | Nessuno | checkout player |
 | FORBIDDEN_PAYMENT_TEAM | AUTHZ | payment:create_team denied | Non rep | Solo il rappresentante può pagare per la squadra | Nessuno | checkout team |
 | FORBIDDEN_STAFF_INVITE | AUTHZ | staff:invite denied | Non admin | Non puoi invitare un rappresentante | Nessuno | `createStaffInviteAction` |
