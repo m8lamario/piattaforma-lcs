@@ -18,7 +18,7 @@ export function normalizeAiConfirmationCode(raw: string) {
 
 export function hashAiConfirmationCode(input: {
   code: string;
-  purpose: "email" | "player_fix";
+  purpose: "email" | "player_fix" | "school_merge" | "school_referent";
   id: string;
   secret?: string;
 }) {

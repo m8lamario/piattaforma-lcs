@@ -103,3 +103,25 @@ export const proposalIdSchema = z.object({
 });
 
 export const emptyOpsSchema = z.object({});
+
+export const prepareSchoolMergeSchema = z.object({
+  source_school_id: z.string().min(1).max(64),
+  target_school_id: z.string().min(1).max(64),
+  edizione: z.string().min(1).max(64).optional(),
+});
+
+export const executeSchoolMergeSchema = z.object({
+  merge_id: z.string().min(1).max(64),
+  confirmation_code: z.string().min(6).max(12),
+});
+
+export const addSchoolReferentSchema = z.object({
+  school_id: z.string().min(1).max(64),
+  email: z.string().min(3).max(180),
+  edizione: z.string().min(1).max(64).optional(),
+});
+
+export const executeAddSchoolReferentSchema = z.object({
+  draft_id: z.string().min(1).max(64),
+  confirmation_code: z.string().min(6).max(12),
+});

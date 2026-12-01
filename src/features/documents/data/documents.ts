@@ -89,6 +89,40 @@ export async function getCurrentMedicalDocument(registrationId: string) {
   });
 }
 
+export async function getPlayerMedicalUploadTarget(profileId: string) {
+  return prisma.playerProfile.findUnique({
+    where: { id: profileId },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      userId: true,
+      registrations: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          id: true,
+          status: true,
+          category: true,
+          teamId: true,
+          team: { select: { edition: { select: { medicalCertificateKind: true } } } },
+        },
+      },
+    },
+  });
+}
+
+export async function recordCertificateVisitDate(input: {
+  documentId: string;
+  issuedAt: Date;
+  expiresAt: Date;
+}) {
+  await prisma.medicalInspection.updateMany({
+    where: { documentId: input.documentId },
+    data: { issuedAt: input.issuedAt, expiresAt: input.expiresAt },
+  });
+}
+
 export async function getDocumentById(documentId: string) {
   return prisma.document.findUnique({
     where: { id: documentId },

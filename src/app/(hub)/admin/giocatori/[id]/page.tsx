@@ -6,6 +6,7 @@ import { registrationStatusLabel } from "@/features/registrations/domain/statusC
 import { prisma } from "@/shared/lib/prisma";
 import { AdminFrame } from "@/features/admin/ui/AdminFrame";
 import { AccountLifecycleForm } from "@/features/admin/ui/AccountLifecycleForm";
+import { AdminMedicalUploadForm } from "@/features/documents/ui/AdminMedicalUploadForm";
 import { OpenDocumentButton } from "@/features/documents/ui/OpenDocumentButton";
 import { PublicationChips } from "@/features/consents/ui/PublicationChips";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -32,6 +33,16 @@ export default async function AdminPlayerPage({ params }: Props) {
   if (!profile) notFound();
   const registration = profile.registrations[0];
   const document = registration?.documents[0];
+  const canUploadForPlayer = Boolean(
+    registration &&
+      registration.category === "PLAYER" &&
+      registration.status !== "WITHDRAWN" &&
+      registration.status !== "REMOVED" &&
+      authorize(actor, "document:upload_for_player", {
+        ownerUserId: profile.user.id,
+        teamId: registration.team.id,
+      }).allow,
+  );
 
   return (
     <AdminFrame path={`/admin/giocatori/${id}`} actor={actor}>
@@ -145,11 +156,11 @@ export default async function AdminPlayerPage({ params }: Props) {
           ) : registration?.category === "PLAYER" || document ? (
             <div className={styles.sideCard}>
               <h2 className={styles.sectionTitle}>{it.adminDocumentTitle}</h2>
-              {workspace ? (
+              {registration ? (
                 <p className={styles.meta}>
                   {it.medicalRequiredKind}:{" "}
                   <strong>
-                    {medicalKindLabel(parseMedicalCertificateKind(workspace.registration.medicalCertificateKind))}
+                    {medicalKindLabel(parseMedicalCertificateKind(registration.team.edition.medicalCertificateKind))}
                   </strong>
                 </p>
               ) : null}
@@ -167,6 +178,13 @@ export default async function AdminPlayerPage({ params }: Props) {
                     <OpenDocumentButton documentId={document.id} />
                   </div>
                 </>
+              ) : null}
+              {canUploadForPlayer && registration ? (
+                <AdminMedicalUploadForm
+                  profileId={id}
+                  requiredKind={parseMedicalCertificateKind(registration.team.edition.medicalCertificateKind)}
+                  existingFilename={document?.originalFilename ?? null}
+                />
               ) : null}
             </div>
           ) : null}

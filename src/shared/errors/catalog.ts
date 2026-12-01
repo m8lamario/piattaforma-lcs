@@ -92,6 +92,12 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
   FORBIDDEN_TEAM_INVITE: def("AUTHZ", "team:invite denied.", 403, "none"),
   FORBIDDEN_TEAM_MANAGE: def("AUTHZ", "team:read/update denied.", 403, "none"),
   FORBIDDEN_DOCUMENT_FILE: def("AUTHZ", "document:read_file denied.", 404, "none"),
+  FORBIDDEN_DOCUMENT_UPLOAD_FOR_PLAYER: def(
+    "AUTHZ",
+    "document:upload_for_player denied.",
+    403,
+    "none",
+  ),
   FORBIDDEN_PAYMENT_PLAYER: def("AUTHZ", "payment:create_player denied.", 403, "none"),
   FORBIDDEN_PAYMENT_TEAM: def("AUTHZ", "payment:create_team denied.", 403, "none"),
   FORBIDDEN_STAFF_INVITE: def("AUTHZ", "staff:invite denied.", 403, "none"),

@@ -8,9 +8,11 @@ import {
   getAdminDocumentViews,
   getCurrentMedicalDocument,
   getDocumentById,
+  getPlayerMedicalUploadTarget,
   listDocumentsForFileAccess,
   listPendingMedicalQueue,
   medicalFiltersFromQueue,
+  recordCertificateVisitDate,
   reviewMedicalDocument,
   storeMedicalCertificate,
 } from "@/features/documents/data/documents";
@@ -33,7 +35,9 @@ import {
   type SerializedAdminDocumentView,
   type SerializedReviewQueueItem,
 } from "@/features/documents/domain/adminView";
+import { parseAdminUploadCertificateDates } from "@/features/documents/domain/adminUpload";
 import { proposedCertificateExpiry } from "@/features/documents/domain/certificatePolicy";
+import { parseMedicalCertificateKind } from "@/features/documents/domain/medicalRequirement";
 import { MEDICAL_EXCESS_REASON, MEDICAL_KIND_MISMATCH_REASON } from "@/features/documents/domain/retention";
 import { createDocumentAccessToken } from "@/features/documents/domain/signedUrl";
 import { parseDateOnly } from "@/features/players/domain/dates";
@@ -211,6 +215,121 @@ export async function uploadMedicalCertificateAction(
   if (intent === "exit") redirect("/area");
   const next = nextStepAfter("certificato", updated?.checklist ?? workspace.checklist);
   redirect(next === "area" ? "/area" : `/area/registrazione/${next}`);
+}
+
+export async function uploadMedicalCertificateForPlayerAction(
+  _prev: ActionFailure | undefined,
+  formData: FormData,
+) {
+  const denied = await viewWriteDenial();
+  if (denied) return denied;
+
+  const profileId = String(formData.get("profileId") ?? "").trim();
+  const nextPath = profileId ? `/admin/giocatori/${profileId}` : "/admin/giocatori";
+  const session = await auth();
+  if (!session?.user?.id) redirect(`/accedi?next=${encodeURIComponent(nextPath)}`);
+
+  const actor = await getActorByUserId(session.user.id);
+  if (!actor) redirect("/accedi");
+  if (!profileId) return fail("VALIDATION_INVALID_INPUT");
+
+  const profile = await getPlayerMedicalUploadTarget(profileId);
+  const registration = profile?.registrations[0];
+  if (!profile || !registration) return fail("REGISTRATION_NOT_FOUND");
+
+  const allowed = authorize(actor, "document:upload_for_player", {
+    ownerUserId: profile.userId,
+    teamId: registration.teamId,
+  });
+  if (!allowed.allow) return fail("FORBIDDEN_DOCUMENT_UPLOAD_FOR_PLAYER");
+  if (registration.category === "STAFF") return fail("STAFF_MEDICAL_NOT_REQUIRED");
+  if (registration.status === "WITHDRAWN") return fail("REGISTRATION_WITHDRAWN");
+  if (registration.status === "REMOVED") return fail("LIFECYCLE_REGISTRATION_REMOVED");
+
+  const requiredKind = parseMedicalCertificateKind(registration.team.edition.medicalCertificateKind);
+  const confirmed = formData.get("kindConfirm") === "on";
+  if (!confirmed) {
+    return fail(
+      requiredKind === "COMPETITIVE" ? "DOCUMENT_AGONISTIC_CONFIRM_REQUIRED" : "DOCUMENT_KIND_CONFIRM_REQUIRED",
+    );
+  }
+
+  const dates = parseAdminUploadCertificateDates({
+    requiredKind,
+    expiresAt: String(formData.get("expiresAt") ?? ""),
+    issuedAt: String(formData.get("issuedAt") ?? ""),
+  });
+  if (!dates.ok) {
+    if (dates.reason === "issued_invalid") {
+      return fail("VALIDATION_INVALID_INPUT", it.adminVisitDateRequired);
+    }
+    return fail("VALIDATION_INVALID_INPUT", it.adminExpiryRequired);
+  }
+
+  const rateKey = await clientKey(`upload:${session.user.id}`);
+  if (!(await consumeRateLimit(rateKey, RATE_LIMITS.upload.limit, RATE_LIMITS.upload.windowMs))) {
+    return fail("DOCUMENT_UPLOAD_RATE_LIMITED");
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("DOCUMENT_MISSING_FILE");
+
+  const body = Buffer.from(await file.arrayBuffer());
+  const stored = await storeMedicalCertificate({
+    registrationId: registration.id,
+    playerProfileId: profile.id,
+    fileName: file.name,
+    declaredMime: file.type || "application/octet-stream",
+    body,
+    requiredKind,
+    playerFirstName: profile.firstName,
+    playerLastName: profile.lastName,
+  });
+  if (!stored.ok) {
+    if (stored.reason === "size") return fail("DOCUMENT_TOO_LARGE");
+    if (stored.reason === "scan") return fail("DOCUMENT_SCAN_FAILED");
+    return fail("DOCUMENT_INVALID_TYPE");
+  }
+
+  const trace = await userAgentAndIp();
+  await writeAuditLog({
+    actorUserId: session.user.id,
+    action: "DOCUMENT_UPLOAD",
+    entityType: "Document",
+    entityId: stored.document.id,
+    metadata: {
+      mimeType: stored.document.mimeType,
+      sizeBytes: stored.document.sizeBytes,
+      onBehalfOfUserId: profile.userId,
+    },
+    ...trace,
+  });
+
+  if (dates.issuedAt) {
+    await recordCertificateVisitDate({
+      documentId: stored.document.id,
+      issuedAt: dates.issuedAt,
+      expiresAt: dates.expiresAt,
+    });
+  }
+
+  const reviewed = await reviewMedicalDocument({
+    documentId: stored.document.id,
+    reviewerId: session.user.id,
+    decision: "APPROVED",
+    expiresAt: dates.expiresAt,
+    requiredKind,
+  });
+  if (!reviewed.ok) return fail("DOCUMENT_ALREADY_REVIEWED");
+
+  await afterReviewSideEffects({
+    documentId: stored.document.id,
+    decision: "APPROVED",
+    playerUserId: profile.userId,
+    reviewerId: session.user.id,
+  });
+  revalidatePath(nextPath);
+  redirect(nextPath);
 }
 
 export async function createSignedDocumentUrlAction(documentId: string) {

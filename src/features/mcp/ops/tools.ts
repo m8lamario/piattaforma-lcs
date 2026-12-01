@@ -26,12 +26,17 @@ import {
   listPlayerFixProposals,
   proposePlayerFix,
 } from "@/features/mcp/data/playerFixes";
+import { executeSchoolMerge, prepareSchoolMerge } from "@/features/mcp/data/schoolMerges";
+import { executeAddSchoolReferent, prepareAddSchoolReferent } from "@/features/mcp/data/schoolReferents";
 import { schoolPayloadHasSensitiveKeys } from "@/features/mcp/ops/schools";
 import { RATE_LIMITS, consumeRateLimit } from "@/shared/lib/request-guard";
 import {
+  addSchoolReferentSchema,
   applyPlayerFixSchema,
   draftIdSchema,
   emptyOpsSchema,
+  executeAddSchoolReferentSchema,
+  executeSchoolMergeSchema,
   findPlayerSchema,
   getPaymentSchema,
   getSchoolStatusSchema,
@@ -40,6 +45,7 @@ import {
   listSchoolsSchema,
   paymentsSummarySchema,
   prepareEmailSchema,
+  prepareSchoolMergeSchema,
   proposalIdSchema,
   proposePlayerFixSchema,
   registrationStatsSchema,
@@ -80,6 +86,15 @@ const REASON_COPY: Record<string, { code: string; message: string }> = {
   empty: { code: "TEXT_REQUIRED", message: "Motivo obbligatorio." },
   too_long: { code: "TEXT_TOO_LONG", message: "Testo troppo lungo." },
   rate_limited: { code: "RATE_LIMITED", message: "Troppe operazioni. Riprova più tardi." },
+  same_school: { code: "SAME_SCHOOL", message: "Source e target devono essere due scuole diverse." },
+  different_editions: { code: "DIFFERENT_EDITIONS", message: "Le due scuole non appartengono alla stessa edizione." },
+  edition_ambiguous: { code: "EDITION_AMBIGUOUS", message: "Indica l’edizione: le scuole hanno più edizioni in comune." },
+  already_merged: { code: "ALREADY_MERGED", message: "La scuola source è già unita o archiviata." },
+  merge_conflict: { code: "MERGE_CONFLICT", message: "Ci sono conflitti bloccanti. Risolvili prima di eseguire l’unione." },
+  transaction_failed: { code: "TRANSACTION_FAILED", message: "Un passaggio è fallito: l’unione è stata annullata per intero." },
+  invalid_email: { code: "INVALID_EMAIL", message: "Indirizzo email non valido." },
+  user_not_found: { code: "USER_NOT_FOUND", message: "Nessun account in piattaforma con questa email." },
+  already_referent: { code: "ALREADY_REFERENT", message: "Questa persona è già referente della scuola." },
 };
 
 function fromReason(reason: string) {
@@ -392,6 +407,79 @@ export function registerOpsTools(server: McpServer, trace: RequestTrace = {}) {
       const result = await cancelPlayerFixProposal({ proposalId: proposal_id, trace });
       if (!result.ok) return fail("cancel_player_fix_proposal", result.reason, trace, { entityId: proposal_id });
       return jsonResult({ proposal_id: result.proposal_id, status: result.status });
+    },
+  );
+
+  server.registerTool(
+    "prepare_school_merge",
+    {
+      title: "Prepara unione scuole",
+      description:
+        "Anteprima per unire source_school_id nella target_school_id della stessa edizione. Non modifica nulla. Restituisce merge_id, confirmation_code (24h), dati delle due scuole, elenco di chi verrebbe spostato e i conflitti (persone duplicate, pagamenti di squadra, squadre distinte, referenti source). I duplicati non si fondono in automatico.",
+      inputSchema: prepareSchoolMergeSchema,
+    },
+    async ({ source_school_id, target_school_id, edizione }) => {
+      const allowed = await consumeRateLimit(`${rateKey}:prepare`, RATE_LIMITS.mcpOpsPrepare.limit, RATE_LIMITS.mcpOpsPrepare.windowMs);
+      if (!allowed) return fail("prepare_school_merge", "rate_limited", trace);
+      const result = await prepareSchoolMerge({
+        sourceSchoolId: source_school_id,
+        targetSchoolId: target_school_id,
+        edizione,
+        trace,
+      });
+      if (!result.ok) return fail("prepare_school_merge", result.reason, trace, { entityId: source_school_id });
+      if (schoolPayloadHasSensitiveKeys(result)) return fail("prepare_school_merge", "not_found", trace);
+      return jsonResult(result);
+    },
+  );
+
+  server.registerTool(
+    "execute_school_merge",
+    {
+      title: "Esegui unione scuole",
+      description:
+        "Esegue l’unione con confirmation_code, in un’unica transazione. Sposta iscritti (pagamenti, certificati, liberatorie) senza cambiarne lo stato, aggiunge i referenti source come extra, reindirizza il vecchio link di iscrizione, archivia la source con merged_into. Idempotente. Non fonde account duplicati.",
+      inputSchema: executeSchoolMergeSchema,
+    },
+    async ({ merge_id, confirmation_code }) => {
+      const allowed = await consumeRateLimit(`${rateKey}:send`, RATE_LIMITS.mcpOpsSend.limit, RATE_LIMITS.mcpOpsSend.windowMs);
+      if (!allowed) return fail("execute_school_merge", "rate_limited", trace);
+      const result = await executeSchoolMerge({ mergeId: merge_id, confirmationCode: confirmation_code, trace });
+      if (!result.ok) return fail("execute_school_merge", result.reason, trace, { entityId: merge_id });
+      return jsonResult(result);
+    },
+  );
+
+  server.registerTool(
+    "add_school_referent",
+    {
+      title: "Prepara aggiunta referente",
+      description:
+        "Prepara l’aggiunta di un referente già in piattaforma (email) a una scuola, senza togliere i referenti esistenti. Non modifica nulla. Restituisce draft_id e confirmation_code (24h).",
+      inputSchema: addSchoolReferentSchema,
+    },
+    async ({ school_id, email, edizione }) => {
+      const allowed = await consumeRateLimit(`${rateKey}:prepare`, RATE_LIMITS.mcpOpsPrepare.limit, RATE_LIMITS.mcpOpsPrepare.windowMs);
+      if (!allowed) return fail("add_school_referent", "rate_limited", trace);
+      const result = await prepareAddSchoolReferent({ schoolId: school_id, email, edizione, trace });
+      if (!result.ok) return fail("add_school_referent", result.reason, trace, { entityId: school_id });
+      return jsonResult(result);
+    },
+  );
+
+  server.registerTool(
+    "execute_add_school_referent",
+    {
+      title: "Esegui aggiunta referente",
+      description: "Aggiunge il referente con confirmation_code. Idempotente. Non sostituisce il referente principale se già presente.",
+      inputSchema: executeAddSchoolReferentSchema,
+    },
+    async ({ draft_id, confirmation_code }) => {
+      const allowed = await consumeRateLimit(`${rateKey}:send`, RATE_LIMITS.mcpOpsSend.limit, RATE_LIMITS.mcpOpsSend.windowMs);
+      if (!allowed) return fail("execute_add_school_referent", "rate_limited", trace);
+      const result = await executeAddSchoolReferent({ draftId: draft_id, confirmationCode: confirmation_code, trace });
+      if (!result.ok) return fail("execute_add_school_referent", result.reason, trace, { entityId: draft_id });
+      return jsonResult(result);
     },
   );
 

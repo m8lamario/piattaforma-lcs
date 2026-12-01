@@ -165,7 +165,18 @@ export async function getPlayerAdmin(profileId: string) {
           id: true,
           status: true,
           category: true,
-          team: { select: { name: true, edition: { select: { competition: { select: { name: true } } } } } },
+          team: {
+            select: {
+              id: true,
+              name: true,
+              edition: {
+                select: {
+                  medicalCertificateKind: true,
+                  competition: { select: { name: true } },
+                },
+              },
+            },
+          },
           documents: {
             where: { status: { not: "REPLACED" }, type: { code: "MEDICAL_CERTIFICATE" } },
             select: { id: true, status: true, originalFilename: true },

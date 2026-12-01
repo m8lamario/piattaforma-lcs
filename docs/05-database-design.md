@@ -122,11 +122,11 @@ Un rappresentante che è anche giocatore ha `TEAM_REPRESENTATIVE` + membership `
 - editionId, code, required boolean, appliesTo ALL|MINOR|ADULT
 - unique `(editionId, code, appliesTo)`
 
-**School** — istituto, riusabile tra edizioni. name, city, extras.
+**School** — istituto, riusabile tra edizioni. name, city, extras. `status` ACTIVE | ARCHIVED, `mergedIntoId` opzionale: unione duplicati (MCP `prepare_school_merge` / `execute_school_merge`) senza cancellazione fisica.
 
 **Team** — edition + school. Una squadra senza edition non esiste. `@@unique([id, editionId])` è il bersaglio delle foreign key composte.
 
-- name, logoStorageKey nullable, inviteCode unique (codice interno), registrationToken unique (link pubblico `/iscrizione/[token]`, uno per squadra, non per giocatore)
+- name, logoStorageKey nullable, inviteCode unique (codice interno), registrationToken unique (link pubblico `/iscrizione/[token]`, uno per squadra, non per giocatore). Dopo un’unione la squadra source resta ARCHIVED con `mergedIntoTeamId`: il token originario risolve la squadra target.
 - contactName / contactEmail placeholder referente
 - `playerFeeCents`, `staffFeeCents`, `teamFeeCents` opzionali: override in centesimi per quella squadra e quella edizione. Null segue la quota dell’edizione.
 - `coachRegistrationId` opzionale: uno staff tecnico della stessa squadra, ancora in rosa. Se l’iscrizione diventa `WITHDRAWN` o `REMOVED`, o cambia squadra o categoria, il puntatore si azzera e la squadra risulta senza allenatore.
@@ -259,6 +259,10 @@ Indici: `EmailMessage` status+queuedAt, purpose+queuedAt, userId, actorUserId, p
 **AiEmailDraft** / **AiEmailDraftRecipient** — bozza MCP a due passaggi. `confirmationCodeHash`, TTL 24h, status PENDING|SENT|CANCELLED, `variables` Json senza CF. Un destinatario = un `User` già in piattaforma. Massimo 2000 destinatari; `prepare` restituisce `n_destinatari` e un campione. L’invio crea `EmailMessage` con `idempotencyKey` `ai-draft:{draftId}:{userId}` a lotti; su ogni riga `sendStatus` PENDING|SENT|FAILED. Un secondo `send_email` non rimanda.
 
 **AiPlayerFixProposal** — proposta nome/cognome. Before/after, motivo, hash codice, status PENDING|APPLIED|CANCELLED|REVERTED. Undo solo se i valori correnti coincidono ancora con after.
+
+**AiSchoolMergeDraft** — unione scuole a due passaggi. Source/target school e team, edizione, hash codice, TTL 24h, preview Json (senza CF), `movedRegistrationIds` dopo l’esecuzione. Status PENDING|APPLIED|CANCELLED.
+
+**AiSchoolReferentDraft** — aggiunta referente a due passaggi (`add_school_referent`). School, team, email, userId, hash codice.
 
 **AiAction** — indice timeline `/admin/assistente`. `toolName`, `isRead`, `outcome`, `schoolId`/`editionId` opzionali, `confirmedById`. Niente CF, email, corpo o file in `metadata`.
 
