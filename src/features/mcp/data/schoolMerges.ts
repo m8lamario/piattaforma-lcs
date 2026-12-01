@@ -13,10 +13,13 @@ import {
 } from "@/features/mcp/ops/confirm";
 import { certificateBucket } from "@/features/mcp/ops/schools";
 import {
+  describeSchoolMergeFailure,
   duplicatePlayerIds,
   findDuplicatePeople,
   mergeHasBlockingConflict,
   paymentSummary,
+  pendingInviteConflict,
+  runMergeStep,
   sharedEditionId,
   staffLimitConflict,
   type MergePerson,
@@ -239,6 +242,22 @@ export async function inspectSchoolMerge(input: {
     });
   }
 
+  const [sourcePendingInvites, targetPendingInvites] = await Promise.all([
+    prisma.playerInvite.findMany({
+      where: { teamId: sourceTeam.id, status: "PENDING" },
+      select: { email: true },
+    }),
+    prisma.playerInvite.findMany({
+      where: { teamId: targetTeam.id, status: "PENDING" },
+      select: { email: true },
+    }),
+  ]);
+  const inviteConflict = pendingInviteConflict(
+    sourcePendingInvites.map((row) => row.email),
+    targetPendingInvites.map((row) => row.email),
+  );
+  if (inviteConflict) conflicts.push(inviteConflict);
+
   const sourceReferents = referentsOf(sourceTeam);
   if (sourceReferents.length > 0) {
     conflicts.push({
@@ -422,110 +441,169 @@ export async function executeSchoolMerge(input: {
   const now = new Date();
 
   try {
-    await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Team" WHERE "id" = ${inspected.sourceTeam.id} FOR UPDATE`;
-      await tx.$queryRaw`SELECT "id" FROM "Team" WHERE "id" = ${inspected.targetTeam.id} FOR UPDATE`;
-
-      if (inspected.sourceTeam.coachRegistrationId) {
-        await tx.team.update({
-          where: { id: inspected.sourceTeam.id },
-          data: { coachRegistrationId: null },
+    await prisma.$transaction(
+      async (tx) => {
+        await runMergeStep("blocco delle squadre", async () => {
+          await tx.$queryRaw`SELECT "id" FROM "Team" WHERE "id" = ${inspected.sourceTeam.id} FOR UPDATE`;
+          await tx.$queryRaw`SELECT "id" FROM "Team" WHERE "id" = ${inspected.targetTeam.id} FOR UPDATE`;
         });
-      }
 
-      if (idsToMove.length > 0) {
-        await tx.registration.updateMany({
-          where: { id: { in: idsToMove } },
-          data: { teamId: inspected.targetTeam.id },
-        });
-      }
-
-      if (!inspected.targetTeam.coachRegistrationId && inspected.sourceTeam.coachRegistrationId) {
-        const coachMoved = idsToMove.includes(inspected.sourceTeam.coachRegistrationId);
-        if (coachMoved) {
-          await tx.team.update({
-            where: { id: inspected.targetTeam.id },
-            data: { coachRegistrationId: inspected.sourceTeam.coachRegistrationId },
-          });
+        if (inspected.sourceTeam.coachRegistrationId) {
+          await runMergeStep("azzeramento allenatore source", () =>
+            tx.team.update({
+              where: { id: inspected.sourceTeam.id },
+              data: { coachRegistrationId: null },
+            }),
+          );
         }
-      }
 
-      const sourceMemberships = await tx.teamMembership.findMany({
-        where: { teamId: inspected.sourceTeam.id },
-        select: { userId: true, role: true, jerseyNumber: true, rosterRole: true },
-      });
-      for (const membership of sourceMemberships) {
-        await tx.teamMembership.upsert({
-          where: { teamId_userId: { teamId: inspected.targetTeam.id, userId: membership.userId } },
-          update: {},
-          create: {
-            teamId: inspected.targetTeam.id,
-            userId: membership.userId,
-            role: membership.role,
-            jerseyNumber: membership.jerseyNumber,
-            rosterRole: membership.rosterRole,
-          },
+        if (idsToMove.length > 0) {
+          await runMergeStep("spostamento iscrizioni", () =>
+            tx.registration.updateMany({
+              where: { id: { in: idsToMove } },
+              data: { teamId: inspected.targetTeam.id },
+            }),
+          );
+        }
+
+        if (!inspected.targetTeam.coachRegistrationId && inspected.sourceTeam.coachRegistrationId) {
+          const coachMoved = idsToMove.includes(inspected.sourceTeam.coachRegistrationId);
+          if (coachMoved) {
+            await runMergeStep("assegnazione allenatore target", () =>
+              tx.team.update({
+                where: { id: inspected.targetTeam.id },
+                data: { coachRegistrationId: inspected.sourceTeam.coachRegistrationId },
+              }),
+            );
+          }
+        }
+
+        await runMergeStep("copia tessere squadra", async () => {
+          const sourceMemberships = await tx.teamMembership.findMany({
+            where: { teamId: inspected.sourceTeam.id },
+            select: { userId: true, role: true, jerseyNumber: true, rosterRole: true },
+          });
+          if (sourceMemberships.length > 0) {
+            await tx.teamMembership.createMany({
+              data: sourceMemberships.map((membership) => ({
+                teamId: inspected.targetTeam.id,
+                userId: membership.userId,
+                role: membership.role,
+                jerseyNumber: membership.jerseyNumber,
+                rosterRole: membership.rosterRole,
+                createdAt: now,
+                updatedAt: now,
+              })),
+              skipDuplicates: true,
+            });
+          }
+          await tx.teamMembership.deleteMany({ where: { teamId: inspected.sourceTeam.id } });
         });
-      }
-      await tx.teamMembership.deleteMany({ where: { teamId: inspected.sourceTeam.id } });
 
-      for (const referent of sourceReferents) {
-        await grantExtraReferent(tx, { teamId: inspected.targetTeam.id, userId: referent.user_id });
-      }
-
-      await tx.playerInvite.updateMany({
-        where: { teamId: inspected.sourceTeam.id },
-        data: { teamId: inspected.targetTeam.id },
-      });
-      await tx.staffInvite.updateMany({
-        where: { teamId: inspected.sourceTeam.id },
-        data: { teamId: inspected.targetTeam.id },
-      });
-      await tx.payment.updateMany({
-        where: { teamId: inspected.sourceTeam.id, editionId: draft.editionId },
-        data: { teamId: inspected.targetTeam.id },
-      });
-      await tx.teamBankTransfer.updateMany({
-        where: { teamId: inspected.sourceTeam.id, editionId: draft.editionId },
-        data: { teamId: inspected.targetTeam.id },
-      });
-      await tx.schoolRegistrationRequest.updateMany({
-        where: { schoolId: draft.sourceSchoolId, teamId: inspected.sourceTeam.id },
-        data: { schoolId: draft.targetSchoolId, teamId: inspected.targetTeam.id },
-      });
-
-      await tx.team.update({
-        where: { id: inspected.sourceTeam.id },
-        data: {
-          status: "ARCHIVED",
-          mergedIntoTeamId: inspected.targetTeam.id,
-          archivedAt: now,
-          representativeUserId: null,
-        },
-      });
-
-      const leftover = await tx.team.count({
-        where: { schoolId: draft.sourceSchoolId, status: "ACTIVE", id: { not: inspected.sourceTeam.id } },
-      });
-      if (leftover === 0) {
-        await tx.school.update({
-          where: { id: draft.sourceSchoolId },
-          data: { status: "ARCHIVED", mergedIntoId: draft.targetSchoolId, archivedAt: now },
+        await runMergeStep("aggiunta referenti source", async () => {
+          for (const referent of sourceReferents) {
+            await grantExtraReferent(tx, { teamId: inspected.targetTeam.id, userId: referent.user_id });
+          }
         });
-      }
 
-      await tx.aiSchoolMergeDraft.update({
-        where: { id: draft.id },
-        data: {
-          status: "APPLIED",
-          appliedAt: now,
-          confirmedById: input.actorUserId ?? null,
-          movedRegistrationIds: idsToMove,
-        },
-      });
-    });
-  } catch {
-    return { ok: false as const, reason: "transaction_failed" as const };
+        await runMergeStep("inviti giocatori", async () => {
+          const [sourcePending, targetPending] = await Promise.all([
+            tx.playerInvite.findMany({
+              where: { teamId: inspected.sourceTeam.id, status: "PENDING" },
+              select: { id: true, email: true },
+            }),
+            tx.playerInvite.findMany({
+              where: { teamId: inspected.targetTeam.id, status: "PENDING" },
+              select: { email: true },
+            }),
+          ]);
+          const targetEmails = new Set(targetPending.map((row) => row.email.trim().toLowerCase()));
+          const collidingIds = sourcePending
+            .filter((row) => targetEmails.has(row.email.trim().toLowerCase()))
+            .map((row) => row.id);
+          if (collidingIds.length > 0) {
+            await tx.playerInvite.updateMany({
+              where: { id: { in: collidingIds } },
+              data: { status: "EXPIRED" },
+            });
+          }
+          await tx.playerInvite.updateMany({
+            where:
+              collidingIds.length > 0
+                ? { teamId: inspected.sourceTeam.id, id: { notIn: collidingIds } }
+                : { teamId: inspected.sourceTeam.id },
+            data: { teamId: inspected.targetTeam.id },
+          });
+        });
+        await runMergeStep("inviti staff", () =>
+          tx.staffInvite.updateMany({
+            where: { teamId: inspected.sourceTeam.id },
+            data: { teamId: inspected.targetTeam.id },
+          }),
+        );
+        await runMergeStep("pagamenti", () =>
+          tx.payment.updateMany({
+            where: { teamId: inspected.sourceTeam.id, editionId: draft.editionId },
+            data: { teamId: inspected.targetTeam.id },
+          }),
+        );
+        await runMergeStep("bonifici di squadra", () =>
+          tx.teamBankTransfer.updateMany({
+            where: { teamId: inspected.sourceTeam.id, editionId: draft.editionId },
+            data: { teamId: inspected.targetTeam.id },
+          }),
+        );
+        await runMergeStep("richieste di iscrizione scuola", () =>
+          tx.schoolRegistrationRequest.updateMany({
+            where: { schoolId: draft.sourceSchoolId, teamId: inspected.sourceTeam.id },
+            data: { schoolId: draft.targetSchoolId, teamId: inspected.targetTeam.id },
+          }),
+        );
+
+        await runMergeStep("archiviazione squadra source", () =>
+          tx.team.update({
+            where: { id: inspected.sourceTeam.id },
+            data: {
+              status: "ARCHIVED",
+              mergedIntoTeamId: inspected.targetTeam.id,
+              archivedAt: now,
+              representativeUserId: null,
+            },
+          }),
+        );
+
+        const leftover = await runMergeStep("verifica altre squadre source", () =>
+          tx.team.count({
+            where: { schoolId: draft.sourceSchoolId, status: "ACTIVE", id: { not: inspected.sourceTeam.id } },
+          }),
+        );
+        if (leftover === 0) {
+          await runMergeStep("archiviazione scuola source", () =>
+            tx.school.update({
+              where: { id: draft.sourceSchoolId },
+              data: { status: "ARCHIVED", mergedIntoId: draft.targetSchoolId, archivedAt: now },
+            }),
+          );
+        }
+
+        await runMergeStep("registrazione bozza unione", () =>
+          tx.aiSchoolMergeDraft.update({
+            where: { id: draft.id },
+            data: {
+              status: "APPLIED",
+              appliedAt: now,
+              confirmedById: input.actorUserId ?? null,
+              movedRegistrationIds: idsToMove,
+            },
+          }),
+        );
+      },
+      { timeout: 30_000, maxWait: 10_000 },
+    );
+  } catch (error) {
+    const failure = describeSchoolMergeFailure(error);
+    console.error("[execute_school_merge]", failure.step, failure.detail);
+    return { ok: false as const, reason: "transaction_failed" as const, step: failure.step, detail: failure.detail };
   }
 
   await writeAuditLog({

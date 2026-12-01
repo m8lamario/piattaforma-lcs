@@ -60,8 +60,8 @@ function jsonResult(data: Record<string, unknown>, isError = false) {
   };
 }
 
-function errorResult(code: string, message: string) {
-  return jsonResult({ error: code, message }, true);
+function errorResult(code: string, message: string, extra?: Record<string, string>) {
+  return jsonResult({ error: code, message, ...extra }, true);
 }
 
 const REASON_COPY: Record<string, { code: string; message: string }> = {
@@ -97,12 +97,24 @@ const REASON_COPY: Record<string, { code: string; message: string }> = {
   already_referent: { code: "ALREADY_REFERENT", message: "Questa persona è già referente della scuola." },
 };
 
-function fromReason(reason: string) {
+function fromReason(reason: string, extra?: { step?: string; detail?: string }) {
   const copy = REASON_COPY[reason] ?? { code: "NOT_FOUND", message: "Operazione non consentita." };
+  if (reason === "transaction_failed" && extra?.step) {
+    return errorResult(
+      copy.code,
+      `Il passaggio “${extra.step}” è fallito (${extra.detail ?? "errore di database"}). L’unione è stata annullata per intero.`,
+      { step: extra.step, detail: extra.detail ?? "" },
+    );
+  }
   return errorResult(copy.code, copy.message);
 }
 
-async function fail(toolName: string, reason: string, trace?: RequestTrace, extra?: { entityId?: string }) {
+async function fail(
+  toolName: string,
+  reason: string,
+  trace?: RequestTrace,
+  extra?: { entityId?: string; step?: string; detail?: string },
+) {
   await recordAiAction({
     toolName,
     isRead: false,
@@ -110,9 +122,13 @@ async function fail(toolName: string, reason: string, trace?: RequestTrace, extr
     errorCode: REASON_COPY[reason]?.code ?? reason,
     entityType: "McpTool",
     entityId: extra?.entityId ?? toolName,
+    metadata:
+      extra?.step || extra?.detail
+        ? { step: extra.step ?? null, detail: extra.detail ?? null }
+        : undefined,
     trace,
   });
-  return fromReason(reason);
+  return fromReason(reason, extra);
 }
 
 export function registerOpsTools(server: McpServer, trace: RequestTrace = {}) {
@@ -415,7 +431,7 @@ export function registerOpsTools(server: McpServer, trace: RequestTrace = {}) {
     {
       title: "Prepara unione scuole",
       description:
-        "Anteprima per unire source_school_id nella target_school_id della stessa edizione. Non modifica nulla. Restituisce merge_id, confirmation_code (24h), dati delle due scuole, elenco di chi verrebbe spostato e i conflitti (persone duplicate, pagamenti di squadra, squadre distinte, referenti source). I duplicati non si fondono in automatico.",
+        "Anteprima per unire source_school_id nella target_school_id della stessa edizione. Non modifica nulla. Restituisce merge_id, confirmation_code (24h), dati delle due scuole, elenco di chi verrebbe spostato e i conflitti (persone duplicate, pagamenti di squadra, inviti in attesa, squadre distinte, referenti source). I duplicati non si fondono in automatico.",
       inputSchema: prepareSchoolMergeSchema,
     },
     async ({ source_school_id, target_school_id, edizione }) => {
@@ -438,14 +454,20 @@ export function registerOpsTools(server: McpServer, trace: RequestTrace = {}) {
     {
       title: "Esegui unione scuole",
       description:
-        "Esegue l’unione con confirmation_code, in un’unica transazione. Sposta iscritti (pagamenti, certificati, liberatorie) senza cambiarne lo stato, aggiunge i referenti source come extra, reindirizza il vecchio link di iscrizione, archivia la source con merged_into. Idempotente. Non fonde account duplicati.",
+        "Esegue l’unione con confirmation_code, in un’unica transazione. Sposta iscritti (pagamenti, certificati, liberatorie) senza cambiarne lo stato, aggiunge i referenti source come extra, reindirizza il vecchio link di iscrizione, archivia la source con merged_into. Idempotente. Non fonde account duplicati. Se un passaggio fallisce, l’errore indica quale e perché, senza dati sensibili.",
       inputSchema: executeSchoolMergeSchema,
     },
     async ({ merge_id, confirmation_code }) => {
       const allowed = await consumeRateLimit(`${rateKey}:send`, RATE_LIMITS.mcpOpsSend.limit, RATE_LIMITS.mcpOpsSend.windowMs);
       if (!allowed) return fail("execute_school_merge", "rate_limited", trace);
       const result = await executeSchoolMerge({ mergeId: merge_id, confirmationCode: confirmation_code, trace });
-      if (!result.ok) return fail("execute_school_merge", result.reason, trace, { entityId: merge_id });
+      if (!result.ok) {
+        return fail("execute_school_merge", result.reason, trace, {
+          entityId: merge_id,
+          step: "step" in result ? result.step : undefined,
+          detail: "detail" in result ? result.detail : undefined,
+        });
+      }
       return jsonResult(result);
     },
   );

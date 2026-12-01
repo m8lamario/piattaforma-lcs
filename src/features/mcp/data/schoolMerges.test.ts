@@ -4,6 +4,7 @@ import { hashAiConfirmationCode } from "@/features/mcp/ops/confirm";
 const {
   schoolFindUnique,
   teamFindMany,
+  playerInviteFindMany,
   draftCreate,
   draftUpdate,
   draftFindUnique,
@@ -13,6 +14,7 @@ const {
 } = vi.hoisted(() => ({
   schoolFindUnique: vi.fn(),
   teamFindMany: vi.fn(),
+  playerInviteFindMany: vi.fn(),
   draftCreate: vi.fn(),
   draftUpdate: vi.fn(),
   draftFindUnique: vi.fn(),
@@ -25,6 +27,7 @@ vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     school: { findUnique: schoolFindUnique },
     team: { findMany: teamFindMany },
+    playerInvite: { findMany: playerInviteFindMany },
     aiSchoolMergeDraft: { create: draftCreate, update: draftUpdate, findUnique: draftFindUnique },
     aiAction: { create: actionCreate },
     $transaction: transaction,
@@ -43,16 +46,22 @@ function school(id: string, name: string) {
   return { id, name, status: "ACTIVE", mergedIntoId: null };
 }
 
-function registration(id: string, playerId: string, userId: string, email: string) {
+function registration(
+  id: string,
+  playerId: string,
+  userId: string,
+  email: string,
+  extra?: { category?: "PLAYER" | "STAFF"; status?: string; firstName?: string; lastName?: string },
+) {
   return {
     id,
-    status: "IN_PROGRESS",
-    category: "PLAYER" as const,
+    status: extra?.status ?? "IN_PROGRESS",
+    category: extra?.category ?? ("PLAYER" as const),
     playerProfileId: playerId,
     playerProfile: {
       id: playerId,
-      firstName: "Anna",
-      lastName: "Rossi",
+      firstName: extra?.firstName ?? "Anna",
+      lastName: extra?.lastName ?? "Rossi",
       birthDate: new Date("2008-05-01T00:00:00.000Z"),
       userId,
       user: { id: userId, email },
@@ -96,11 +105,62 @@ function team(input: {
   };
 }
 
+function pendingDraft() {
+  const id = "merge_1";
+  return {
+    id,
+    status: "PENDING",
+    confirmationCodeHash: hashAiConfirmationCode({ code: "123456", purpose: "school_merge", id, secret: SECRET }),
+    codeAttempts: 0,
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    sourceSchoolId: "sch_s",
+    targetSchoolId: "sch_t",
+    editionId: "ed_1",
+    sourceTeamId: "team_s",
+    targetTeamId: "team_t",
+    movedRegistrationIds: null,
+  };
+}
+
+function mergeTx(overrides: Record<string, unknown> = {}) {
+  return {
+    $queryRaw: vi.fn(),
+    team: { update: vi.fn(), count: vi.fn().mockResolvedValue(0), findUnique: vi.fn() },
+    registration: { updateMany: vi.fn() },
+    teamMembership: {
+      findMany: vi.fn().mockResolvedValue([]),
+      createMany: vi.fn(),
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
+    },
+    userRole: { findFirst: vi.fn(), create: vi.fn() },
+    playerInvite: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
+    staffInvite: { updateMany: vi.fn() },
+    payment: { updateMany: vi.fn() },
+    teamBankTransfer: { updateMany: vi.fn() },
+    schoolRegistrationRequest: { updateMany: vi.fn() },
+    school: { update: vi.fn() },
+    aiSchoolMergeDraft: { update: vi.fn() },
+    ...overrides,
+  };
+}
+
+function mockPair(source: ReturnType<typeof team>, target: ReturnType<typeof team>) {
+  schoolFindUnique.mockImplementation(({ where }: { where: { id: string } }) =>
+    Promise.resolve(where.id === source.schoolId ? school(source.schoolId, source.school.name) : school(target.schoolId, target.school.name)),
+  );
+  teamFindMany.mockImplementation(({ where }: { where: { schoolId: string } }) =>
+    Promise.resolve(where.schoolId === source.schoolId ? [source] : [target]),
+  );
+}
+
 describe("unione scuole MCP", () => {
   beforeEach(() => {
     process.env.AUTH_SECRET = SECRET;
     schoolFindUnique.mockReset();
     teamFindMany.mockReset();
+    playerInviteFindMany.mockReset();
+    playerInviteFindMany.mockResolvedValue([]);
     draftCreate.mockReset();
     draftUpdate.mockReset();
     draftFindUnique.mockReset();
@@ -246,7 +306,12 @@ describe("unione scuole MCP", () => {
     );
     transaction.mockRejectedValue(new Error("STAFF_LIMIT_REACHED"));
     const result = await executeSchoolMerge({ mergeId: id, confirmationCode: "123456" });
-    expect(result).toEqual({ ok: false, reason: "transaction_failed" });
+    expect(result).toEqual({
+      ok: false,
+      reason: "transaction_failed",
+      step: "transazione",
+      detail: "lo staff tecnico unito supererebbe il limite di 5",
+    });
     expect(draftUpdate.mock.calls.some((call) => call[0]?.data?.status === "APPLIED")).toBe(false);
   });
 
@@ -282,20 +347,7 @@ describe("unione scuole MCP", () => {
           : [team({ id: "team_t", schoolId: "sch_t", schoolName: "B" })],
       ),
     );
-    const tx = {
-      $queryRaw: vi.fn(),
-      team: { update: vi.fn(), count: vi.fn().mockResolvedValue(0), findUnique: vi.fn() },
-      registration: { updateMany: vi.fn() },
-      teamMembership: { findMany: vi.fn().mockResolvedValue([]), upsert: vi.fn(), deleteMany: vi.fn() },
-      userRole: { findFirst: vi.fn(), create: vi.fn() },
-      playerInvite: { updateMany: vi.fn() },
-      staffInvite: { updateMany: vi.fn() },
-      payment: { updateMany: vi.fn() },
-      teamBankTransfer: { updateMany: vi.fn() },
-      schoolRegistrationRequest: { updateMany: vi.fn() },
-      school: { update: vi.fn() },
-      aiSchoolMergeDraft: { update: vi.fn() },
-    };
+    const tx = mergeTx();
     transaction.mockImplementation(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx));
     const result = await executeSchoolMerge({ mergeId: id, confirmationCode: "123456" });
     expect(result.ok).toBe(true);
@@ -310,5 +362,136 @@ describe("unione scuole MCP", () => {
     expect(tx.aiSchoolMergeDraft.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "APPLIED" }) }),
     );
+  });
+
+  it("unisce il caso Brera in batch (14 tessere, staff ACCOUNT_CREATED, invito in attesa)", async () => {
+    draftFindUnique.mockResolvedValue(pendingDraft());
+    const sourceRegs = [
+      ...Array.from({ length: 12 }, (_, index) =>
+        registration(`reg_${index}`, `pl_${index}`, `u_${index}`, `p${index}@example.test`, {
+          firstName: `Giocatore${index}`,
+          lastName: `Source`,
+        }),
+      ),
+      registration("reg_staff_acc", "pl_staff_acc", "u_staff_acc", "staff-acc@example.test", {
+        category: "STAFF",
+        status: "ACCOUNT_CREATED",
+        firstName: "Nicola",
+        lastName: "Barbaglio",
+      }),
+      registration("reg_staff", "pl_staff", "u_staff", "staff@example.test", {
+        category: "STAFF",
+        status: "IN_PROGRESS",
+        firstName: "Davide",
+        lastName: "Di Marzio",
+      }),
+    ];
+    mockPair(
+      team({
+        id: "team_s",
+        schoolId: "sch_s",
+        schoolName: "LICEO BRERA",
+        registrations: sourceRegs,
+        representative: { id: "u_staff_acc", name: "Nicola", email: "staff-acc@example.test" },
+      }),
+      team({
+        id: "team_t",
+        schoolId: "sch_t",
+        schoolName: "Liceo Gianni Brera",
+        registrations: Array.from({ length: 12 }, (_, index) =>
+          registration(`treg_${index}`, `tpl_${index}`, `tu_${index}`, `t${index}@example.test`, {
+            firstName: `Giocatore${index}`,
+            lastName: `Target`,
+          }),
+        ),
+        representative: { id: "u_target_rep", name: "Marta", email: "marta@example.test" },
+        bankTransfers: [{ id: "bt_1", reference: "Pagamento Brera" }],
+      }),
+    );
+    const memberships = sourceRegs.map((row) => ({
+      userId: row.playerProfile.userId,
+      role: row.category === "STAFF" ? "STAFF" : "PLAYER",
+      jerseyNumber: null,
+      rosterRole: null,
+    }));
+    const tx = mergeTx();
+    tx.teamMembership.findMany.mockResolvedValue(memberships);
+    tx.playerInvite.findMany.mockResolvedValueOnce([{ id: "inv_1", email: "pending@example.test" }]).mockResolvedValueOnce([]);
+    transaction.mockImplementation(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx));
+
+    const result = await executeSchoolMerge({ mergeId: "merge_1", confirmationCode: "123456" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.n_spostati).toBe(14);
+      expect(result.spostati).toHaveLength(14);
+    }
+    expect(tx.teamMembership.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.teamMembership.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skipDuplicates: true,
+        data: expect.arrayContaining([expect.objectContaining({ userId: "u_staff_acc" })]),
+      }),
+    );
+    expect(tx.teamMembership.createMany.mock.calls[0]?.[0]?.data).toHaveLength(14);
+    expect(tx.teamMembership.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.playerInvite.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { teamId: "team_t" } }),
+    );
+    expect(tx.schoolRegistrationRequest.updateMany).toHaveBeenCalled();
+  });
+
+  it("indica il passaggio se la transazione scade durante lo spostamento", async () => {
+    draftFindUnique.mockResolvedValue(pendingDraft());
+    mockPair(
+      team({
+        id: "team_s",
+        schoolId: "sch_s",
+        schoolName: "A",
+        registrations: [registration("reg_1", "pl_1", "u_1", "anna@example.test")],
+      }),
+      team({ id: "team_t", schoolId: "sch_t", schoolName: "B" }),
+    );
+    const tx = mergeTx();
+    tx.registration.updateMany.mockRejectedValue(
+      Object.assign(new Error("Transaction already closed: The timeout for this transaction was 5000 ms."), {
+        code: "P2028",
+      }),
+    );
+    transaction.mockImplementation(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx));
+    const result = await executeSchoolMerge({ mergeId: "merge_1", confirmationCode: "123456" });
+    expect(result).toEqual({
+      ok: false,
+      reason: "transaction_failed",
+      step: "spostamento iscrizioni",
+      detail: "la transazione è scaduta prima di completare tutti i passaggi",
+    });
+  });
+
+  it("scade gli inviti in attesa duplicati senza fondere le email", async () => {
+    draftFindUnique.mockResolvedValue(pendingDraft());
+    mockPair(
+      team({
+        id: "team_s",
+        schoolId: "sch_s",
+        schoolName: "A",
+        registrations: [registration("reg_1", "pl_1", "u_1", "anna@example.test")],
+      }),
+      team({ id: "team_t", schoolId: "sch_t", schoolName: "B" }),
+    );
+    const tx = mergeTx();
+    tx.playerInvite.findMany
+      .mockResolvedValueOnce([{ id: "inv_s", email: "Shared@example.test" }])
+      .mockResolvedValueOnce([{ email: "shared@example.test" }]);
+    transaction.mockImplementation(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx));
+    const result = await executeSchoolMerge({ mergeId: "merge_1", confirmationCode: "123456" });
+    expect(result.ok).toBe(true);
+    expect(tx.playerInvite.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["inv_s"] } },
+      data: { status: "EXPIRED" },
+    });
+    expect(tx.playerInvite.updateMany).toHaveBeenCalledWith({
+      where: { teamId: "team_s", id: { notIn: ["inv_s"] } },
+      data: { teamId: "team_t" },
+    });
   });
 });

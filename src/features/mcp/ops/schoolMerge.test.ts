@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { STAFF_SLOT_LIMIT } from "@/features/teams/domain/staff";
 import {
+  describeSchoolMergeFailure,
   findDuplicatePeople,
   mergeHasBlockingConflict,
   paymentSummary,
+  pendingInviteConflict,
+  runMergeStep,
+  SchoolMergeStepError,
   sharedEditionId,
   staffLimitConflict,
 } from "./schoolMerge";
@@ -60,5 +64,51 @@ describe("unione scuole", () => {
   it("riassume i pagamenti senza importi", () => {
     expect(paymentSummary(["PENDING", "SUCCEEDED"])).toBe("Riuscito");
     expect(paymentSummary([])).toBe("nessuno");
+  });
+
+  it("segnala gli inviti in attesa con la stessa email senza bloccare", () => {
+    const conflict = pendingInviteConflict(["A@example.test", "b@example.test"], ["a@example.test"]);
+    expect(conflict).toMatchObject({ tipo: "invito_pendente", bloccante: false });
+    expect(pendingInviteConflict(["a@example.test"], ["b@example.test"])).toBeNull();
+  });
+
+  it("descrive il passaggio fallito senza dati sensibili", async () => {
+    await expect(
+      runMergeStep("spostamento iscrizioni", async () => {
+        throw Object.assign(new Error("Transaction already closed: The timeout for this transaction was 5000 ms."), {
+          code: "P2028",
+        });
+      }),
+    ).rejects.toBeInstanceOf(SchoolMergeStepError);
+
+    expect(
+      describeSchoolMergeFailure(
+        new SchoolMergeStepError(
+          "spostamento iscrizioni",
+          Object.assign(new Error("Transaction already closed: The timeout for this transaction was 5000 ms."), {
+            code: "P2028",
+          }),
+        ),
+      ),
+    ).toEqual({
+      step: "spostamento iscrizioni",
+      detail: "la transazione è scaduta prima di completare tutti i passaggi",
+    });
+    expect(
+      describeSchoolMergeFailure(
+        new SchoolMergeStepError("inviti giocatori", {
+          code: "P2002",
+          message: "Unique constraint failed",
+          meta: { target: ["teamId", "email"], constraint: "PlayerInvite_pending_team_email_key" },
+        }),
+      ),
+    ).toEqual({
+      step: "inviti giocatori",
+      detail: "invito in attesa già presente sulla scuola da tenere",
+    });
+    expect(describeSchoolMergeFailure(new Error("STAFF_LIMIT_REACHED"))).toEqual({
+      step: "transazione",
+      detail: "lo staff tecnico unito supererebbe il limite di 5",
+    });
   });
 });
