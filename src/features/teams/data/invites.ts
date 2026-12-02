@@ -11,16 +11,18 @@ import {
   type ParticipantCategory,
 } from "@/features/teams/domain/staff";
 import { inspectInvite, type InviteRecord } from "../domain/invite";
+import { liveTeamId } from "../domain/mergedTeam";
 import { createInviteToken, hashInviteToken } from "../domain/token";
 
 type DbTransaction = Prisma.TransactionClient;
 
-async function followMergedTeam<T extends { id: string; mergedIntoTeamId: string | null }>(
+export async function followMergedTeam<T extends { id: string; mergedIntoTeamId: string | null }>(
   team: T | null,
   reload: (id: string) => Promise<T | null>,
 ) {
-  if (!team?.mergedIntoTeamId || team.mergedIntoTeamId === team.id) return team;
-  return reload(team.mergedIntoTeamId);
+  const liveId = liveTeamId(team);
+  if (!team || !liveId || liveId === team.id) return team;
+  return reload(liveId);
 }
 
 const OPEN_REGISTRATION = { notIn: ["WITHDRAWN", "REMOVED"] as ("WITHDRAWN" | "REMOVED")[] };
@@ -649,27 +651,29 @@ export async function designateTeamCoach(input: { teamId: string; registrationId
 }
 
 export async function getTeamForActor(teamId: string) {
-  return prisma.team.findUnique({
-    where: { id: teamId },
-    include: {
-      edition: { include: { competition: true } },
-      school: true,
-      coachRegistration: {
-        select: {
-          id: true,
-          teamId: true,
-          category: true,
-          status: true,
-          playerProfile: { select: { firstName: true, lastName: true } },
-        },
-      },
-      payments: {
-        where: { registrationId: null, status: { in: ["SUCCEEDED", "PENDING"] } },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, status: true, amount: true },
+  const include = {
+    edition: { include: { competition: true } },
+    school: true,
+    coachRegistration: {
+      select: {
+        id: true,
+        teamId: true,
+        category: true,
+        status: true,
+        playerProfile: { select: { firstName: true, lastName: true } },
       },
     },
+    payments: {
+      where: { registrationId: null, status: { in: ["SUCCEEDED", "PENDING"] as ("SUCCEEDED" | "PENDING")[] } },
+      orderBy: { createdAt: "desc" as const },
+      select: { id: true, status: true, amount: true },
+    },
+  } as const;
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    include,
   });
+  return followMergedTeam(team, (id) => prisma.team.findUnique({ where: { id }, include }));
 }
 
 export async function getPlayerAreaSummary(userId: string) {
