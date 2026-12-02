@@ -133,7 +133,13 @@ function mergeTx(overrides: Record<string, unknown> = {}) {
       upsert: vi.fn(),
       deleteMany: vi.fn(),
     },
-    userRole: { findFirst: vi.fn(), create: vi.fn() },
+    userRole: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      delete: vi.fn(),
+      update: vi.fn(),
+    },
     playerInvite: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
     staffInvite: { updateMany: vi.fn() },
     payment: { updateMany: vi.fn() },
@@ -493,5 +499,38 @@ describe("unione scuole MCP", () => {
       where: { teamId: "team_s", id: { notIn: ["inv_s"] } },
       data: { teamId: "team_t" },
     });
+  });
+
+  it("sposta i ruoli referente sulla squadra tenuta e toglie quelli della source", async () => {
+    draftFindUnique.mockResolvedValue(pendingDraft());
+    mockPair(
+      team({
+        id: "team_s",
+        schoolId: "sch_s",
+        schoolName: "A",
+        registrations: [registration("reg_1", "pl_1", "u_1", "anna@example.test")],
+        representative: { id: "u_r", name: "Nicola", email: "nicola@example.test" },
+      }),
+      team({
+        id: "team_t",
+        schoolId: "sch_t",
+        schoolName: "B",
+        representative: { id: "u_t", name: "Marta", email: "marta@example.test" },
+      }),
+    );
+    const tx = mergeTx();
+    tx.userRole.findFirst.mockResolvedValue({ id: "role_t" });
+    tx.userRole.findMany.mockResolvedValue([{ id: "role_s", userId: "u_r", role: "TEAM_REPRESENTATIVE" }]);
+    transaction.mockImplementation(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx));
+    const result = await executeSchoolMerge({ mergeId: "merge_1", confirmationCode: "123456" });
+    expect(result.ok).toBe(true);
+    expect(tx.userRole.create).not.toHaveBeenCalled();
+    expect(tx.teamMembership.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { teamId_userId: { teamId: "team_t", userId: "u_r" } },
+        update: { role: "REPRESENTATIVE" },
+      }),
+    );
+    expect(tx.userRole.delete).toHaveBeenCalledWith({ where: { id: "role_s" } });
   });
 });

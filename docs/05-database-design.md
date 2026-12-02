@@ -126,7 +126,7 @@ Un rappresentante che è anche giocatore ha `TEAM_REPRESENTATIVE` + membership `
 
 **Team** — edition + school. Una squadra senza edition non esiste. `@@unique([id, editionId])` è il bersaglio delle foreign key composte.
 
-- name, logoStorageKey nullable, inviteCode unique (codice interno), registrationToken unique (link pubblico `/iscrizione/[token]`, uno per squadra, non per giocatore). Dopo un’unione la squadra source resta ARCHIVED con `mergedIntoTeamId`: il token originario risolve la squadra target.
+- name, logoStorageKey nullable, inviteCode unique (codice interno), registrationToken unique (link pubblico `/iscrizione/[token]`, uno per squadra, non per giocatore). Dopo un’unione la squadra source resta ARCHIVED con `mergedIntoTeamId`: il token originario, i ruoli referente e le membership risolvono la squadra target. I referenti della source hanno gli stessi permessi `team:*` sulla squadra tenuta; la source vuota non resta in dashboard.
 - contactName / contactEmail placeholder referente
 - `playerFeeCents`, `staffFeeCents`, `teamFeeCents` opzionali: override in centesimi per quella squadra e quella edizione. Null segue la quota dell’edizione.
 - `coachRegistrationId` opzionale: uno staff tecnico della stessa squadra, ancora in rosa. Se l’iscrizione diventa `WITHDRAWN` o `REMOVED`, o cambia squadra o categoria, il puntatore si azzera e la squadra risulta senza allenatore.

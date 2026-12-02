@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/prisma";
+import { liveTeamId } from "@/features/teams/domain/mergedTeam";
 import { isMinor, needsMediaAgreement } from "@/features/players/domain/age";
 import { g3Value, latestChoices, mediaBoxesRecorded, privacyBoxesComplete, publicationFlags } from "@/features/consents/domain/boxes";
 import { isOpenAuthorizationStatus } from "@/features/consents/domain/guardianAuth";
@@ -17,10 +18,19 @@ import { isPaymentCovered } from "@/features/registrations/domain/requirements";
 import { staffOccupiesSlot } from "@/features/teams/domain/staff";
 import { toRosterRow, toTeammateRow, type RosterGuardianState } from "@/features/teams/domain/roster";
 
+async function resolveRosterTeamId(teamId: string) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: { id: true, mergedIntoTeamId: true },
+  });
+  return liveTeamId(team) ?? teamId;
+}
+
 export async function listTeamRoster(teamId: string) {
+  const liveId = await resolveRosterTeamId(teamId);
   const [team, registrations, memberships, partnersPublished] = await Promise.all([
     prisma.team.findUnique({
-      where: { id: teamId },
+      where: { id: liveId },
       select: {
         coachRegistrationId: true,
         edition: { select: { paymentMode: true, startsAt: true } },
@@ -32,7 +42,7 @@ export async function listTeamRoster(teamId: string) {
       },
     }),
     prisma.registration.findMany({
-      where: { teamId },
+      where: { teamId: liveId },
       orderBy: { createdAt: "asc" },
       select: {
         id: true,
@@ -91,7 +101,7 @@ export async function listTeamRoster(teamId: string) {
       },
     }),
     prisma.teamMembership.findMany({
-      where: { teamId },
+      where: { teamId: liveId },
       select: { id: true, userId: true, role: true, jerseyNumber: true, rosterRole: true },
     }),
     isPartnerBoxVisible(),
@@ -238,8 +248,9 @@ export async function listTeamRoster(teamId: string) {
 }
 
 export async function listTeammates(teamId: string) {
+  const liveId = await resolveRosterTeamId(teamId);
   const memberships = await prisma.teamMembership.findMany({
-    where: { teamId, role: "PLAYER" },
+    where: { teamId: liveId, role: "PLAYER" },
     orderBy: { createdAt: "asc" },
     include: {
       user: { select: { id: true, playerProfile: { select: { firstName: true, lastName: true } } } },
@@ -283,8 +294,14 @@ export async function updateMembershipRoster(input: {
 
 export async function listTeamsByIds(teamIds: string[]) {
   if (teamIds.length === 0) return [];
-  return prisma.team.findMany({
+  const found = await prisma.team.findMany({
     where: { id: { in: teamIds } },
+    select: { id: true, mergedIntoTeamId: true },
+  });
+  const liveIds = [...new Set(found.map((row) => liveTeamId(row)).filter((id): id is string => Boolean(id)))];
+  if (liveIds.length === 0) return [];
+  return prisma.team.findMany({
+    where: { id: { in: liveIds }, status: "ACTIVE" },
     orderBy: { name: "asc" },
     select: {
       id: true,

@@ -7,8 +7,15 @@ const userAccessSelect = {
   id: true,
   emailVerified: true,
   lifecycleStatus: true,
-  roles: { select: { role: true, teamId: true, competitionId: true } },
-  teamMemberships: { select: { teamId: true } },
+  roles: {
+    select: {
+      role: true,
+      teamId: true,
+      competitionId: true,
+      team: { select: { mergedIntoTeamId: true } },
+    },
+  },
+  teamMemberships: { select: { teamId: true, team: { select: { mergedIntoTeamId: true } } } },
   leagueSupervisor: { select: { editionId: true, status: true, activatedAt: true } },
   mediaPartnerAccount: {
     select: {
@@ -44,14 +51,16 @@ export const loadUserAccess = cache(async (userId: string) => {
 
   const roles: ActorRole[] = user.roles.map((role) => ({
     role: role.role as Role,
-    teamId: role.teamId,
+    teamId: followMergedTeamId(role.teamId, role.team?.mergedIntoTeamId),
     competitionId: role.competitionId,
   }));
 
   const actor: Actor = {
     userId: user.id,
     roles,
-    membershipTeamIds: user.teamMemberships.map((membership) => membership.teamId),
+    membershipTeamIds: uniqueIds(
+      user.teamMemberships.map((membership) => followMergedTeamId(membership.teamId, membership.team.mergedIntoTeamId)),
+    ),
     mediaPartner: toMediaPartner(user.mediaPartnerAccount),
     leagueEditionId: toLeagueEditionId(user.leagueSupervisor),
   };
@@ -101,10 +110,22 @@ function toMediaPartner(
   };
 }
 
+function followMergedTeamId(teamId: string | null, mergedIntoTeamId: string | null | undefined) {
+  if (!teamId) return null;
+  if (mergedIntoTeamId && mergedIntoTeamId !== teamId) return mergedIntoTeamId;
+  return teamId;
+}
+
+function uniqueIds(ids: Array<string | null | undefined>) {
+  return [...new Set(ids.filter((id): id is string => Boolean(id)))];
+}
+
 export function representativeTeamIds(actor: Actor) {
-  return actor.roles
-    .filter((role) => role.role === "TEAM_REPRESENTATIVE" && role.teamId)
-    .map((role) => role.teamId as string);
+  return uniqueIds(
+    actor.roles
+      .filter((role) => role.role === "TEAM_REPRESENTATIVE")
+      .map((role) => role.teamId),
+  );
 }
 
 export function isStaff(actor: Actor) {

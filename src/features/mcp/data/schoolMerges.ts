@@ -504,6 +504,23 @@ export async function executeSchoolMerge(input: {
           for (const referent of sourceReferents) {
             await grantExtraReferent(tx, { teamId: inspected.targetTeam.id, userId: referent.user_id });
           }
+          const sourceRoles = await tx.userRole.findMany({
+            where: { teamId: inspected.sourceTeam.id },
+            select: { id: true, userId: true, role: true },
+          });
+          for (const role of sourceRoles) {
+            const existing = await tx.userRole.findFirst({
+              where: { userId: role.userId, role: role.role, teamId: inspected.targetTeam.id },
+            });
+            if (existing) {
+              await tx.userRole.delete({ where: { id: role.id } });
+            } else {
+              await tx.userRole.update({
+                where: { id: role.id },
+                data: { teamId: inspected.targetTeam.id },
+              });
+            }
+          }
         });
 
         await runMergeStep("inviti giocatori", async () => {

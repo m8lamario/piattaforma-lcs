@@ -186,9 +186,6 @@ export async function startTeamCheckoutAction(teamId: string): Promise<ActionFai
   const actor = await getActorByUserId(session.user.id);
   if (!actor) redirect("/accedi");
 
-  if (!authorize(actor, "payment:create_team", { teamId }).allow) {
-    return fail("FORBIDDEN_PAYMENT_TEAM");
-  }
   const team = await getTeamForActor(teamId);
   if (!team) return fail("TEAM_NOT_FOUND");
   if (
