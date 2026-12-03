@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTeamAdmin } from "@/features/admin/data/catalog";
 import { AdminFrame } from "@/features/admin/ui/AdminFrame";
+import { RosterConfirmationCard } from "@/features/admin/ui/RosterConfirmationCard";
 import { requireStaff } from "@/shared/authz/requireStaff";
 import { StaffInviteForm } from "@/features/admin/ui/StaffInviteForm";
 import { ButtonLink } from "@/shared/ui/Button";
@@ -32,6 +33,14 @@ export default async function AdminTeamDetailPage({ params }: Props) {
             </p>
             <StaffInviteForm teamId={team.id} />
           </div>
+          <RosterConfirmationCard
+            teamId={team.id}
+            actor={actor}
+            locked={Boolean(team.rosterConfirmedAt)}
+            confirmedAt={team.rosterConfirmedAt}
+            confirmedByName={team.rosterConfirmedBy?.name ?? null}
+            latest={team.rosterConfirmations[0] ?? null}
+          />
         </section>
 
         <aside className={styles.colSide}>

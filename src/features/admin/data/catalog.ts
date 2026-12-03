@@ -101,6 +101,18 @@ export async function getTeamAdmin(id: string) {
       school: true,
       edition: { include: { competition: true } },
       representative: { select: { id: true, email: true, name: true } },
+      rosterConfirmedBy: { select: { name: true } },
+      rosterConfirmations: {
+        orderBy: { confirmedAt: "desc" },
+        take: 1,
+        select: {
+          confirmedAt: true,
+          revokedAt: true,
+          revokeReason: true,
+          snapshot: true,
+          confirmedBy: { select: { name: true } },
+        },
+      },
       staffInvites: { orderBy: { createdAt: "desc" }, take: 20 },
     },
   });

@@ -55,6 +55,24 @@ describe("bonifico di squadra", () => {
     expect(quote.skipped).toEqual([{ name: "Bruno", category: "PLAYER", provider: "stripe" }]);
   });
 
+  it("salta lo staff con quota gratuita e non lo marca come quota mancante", () => {
+    const quote = quoteBankTransfer({
+      paymentMode: "PLAYER",
+      currency: "EUR",
+      teamCovered: false,
+      teamFee: { status: "not_due" },
+      members: [
+        player({ name: "Ada" }),
+        player({ registrationId: "s", userId: "us", category: "STAFF", name: "Staff" }),
+      ],
+      feeFor: (category) => (category === "STAFF" ? { status: "free" } : { status: "ready", cents: 4000 }),
+    });
+    expect(quote.status).toBe("ready");
+    if (quote.status !== "ready") return;
+    expect(quote.due.map((line) => line.name)).toEqual(["Ada"]);
+    expect(quote.expectedCents).toBe(4000);
+  });
+
   it("usa quote diverse per due squadre della stessa edizione", () => {
     const lions = quoteBankTransfer({
       paymentMode: "BOTH",
@@ -244,6 +262,19 @@ describe("associazione persone al bonifico", () => {
       otherProvider: null,
     });
     expect(missing.blocked).toBe("fee_missing");
+
+    const waived = describeBankAllocationPerson({
+      registrationId: "nora",
+      userId: "nora",
+      name: "Nora",
+      email: "nora@example.test",
+      category: "STAFF",
+      registrationStatus: "IN_PROGRESS",
+      fee: { status: "free" },
+      linkedCents: null,
+      otherProvider: null,
+    });
+    expect(waived.blocked).toBe("waived");
 
     const preview = previewBankAllocation({
       receivedCents: 20000,

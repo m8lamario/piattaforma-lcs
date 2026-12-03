@@ -79,6 +79,10 @@ const REASON_COPY: Record<string, { code: string; message: string }> = {
   code_required: { code: "CODE_REQUIRED", message: "Serve il confirmation_code restituito in preparazione." },
   code_mismatch: { code: "CODE_MISMATCH", message: "Il codice di conferma non coincide." },
   locked: { code: "LOCKED", message: "Troppi tentativi. Prepara una nuova bozza." },
+  roster_locked: {
+    code: "ROSTER_LOCKED",
+    message: "La rosa è confermata: nome e cognome non si modificano. Il Super Admin può riaprire la squadra.",
+  },
   forbidden_field: { code: "FORBIDDEN_FIELD", message: "Si possono proporre solo nome e cognome." },
   name_required: { code: "NAME_REQUIRED", message: "Indica almeno nome o cognome." },
   name_too_long: { code: "NAME_TOO_LONG", message: "Nome o cognome troppo lunghi." },

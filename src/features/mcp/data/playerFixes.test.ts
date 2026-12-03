@@ -11,6 +11,7 @@ const {
   actionCreate,
   writeAuditLog,
   transaction,
+  playerProfileHasRosterLock,
 } = vi.hoisted(() => ({
   profileFindUnique: vi.fn(),
   profileUpdate: vi.fn(),
@@ -21,6 +22,7 @@ const {
   actionCreate: vi.fn(),
   writeAuditLog: vi.fn(),
   transaction: vi.fn(),
+  playerProfileHasRosterLock: vi.fn(),
 }));
 
 vi.mock("@/shared/lib/prisma", () => ({
@@ -40,6 +42,10 @@ vi.mock("@/shared/lib/prisma", () => ({
 
 vi.mock("@/shared/lib/audit", () => ({
   writeAuditLog,
+}));
+
+vi.mock("@/features/teams/data/rosterConfirmation", () => ({
+  playerProfileHasRosterLock,
 }));
 
 import { applyPlayerFix, proposePlayerFix, revertPlayerFix } from "./playerFixes";
@@ -77,6 +83,8 @@ describe("correzioni anagrafiche MCP", () => {
     actionCreate.mockReset();
     writeAuditLog.mockReset();
     transaction.mockReset();
+    playerProfileHasRosterLock.mockReset();
+    playerProfileHasRosterLock.mockResolvedValue(false);
     actionCreate.mockResolvedValue({ id: "act_1" });
     writeAuditLog.mockResolvedValue(undefined);
     proposalCreate.mockResolvedValue({ id: "prop_1" });

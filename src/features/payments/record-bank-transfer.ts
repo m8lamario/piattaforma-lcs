@@ -8,13 +8,13 @@ import {
   parseTransferDate,
   parseTransferReference,
 } from "@/features/payments/domain/bank-transfer";
+import { parseSlotCount } from "@/features/payments/domain/bank-transfer-slots";
 import { parseEuroToCents } from "@/features/payments/domain/fees";
-import { loadPlayerWorkspace, persistRegistrationStatus } from "@/features/registrations/data/workspace";
+import { refreshProjectedRegistrationStatus } from "@/features/registrations/data/workspace";
 import { authorize } from "@/shared/authz/authorize";
 import { getActorByUserId } from "@/shared/authz/getActor";
 import { fail, failValidation, type ActionState } from "@/shared/errors";
 import { writeAuditLog } from "@/shared/lib/audit";
-import { logger } from "@/shared/lib/logger";
 import { userAgentAndIp } from "@/shared/lib/request-guard";
 import { viewWriteDenial } from "@/shared/lib/readOnlyGuard";
 import { it } from "@/shared/i18n/it";
@@ -23,7 +23,7 @@ type BankActionState = ActionState<{
   saved?: boolean;
   paymentCount?: number;
   transferId?: string;
-  coverage?: "team" | "members";
+  coverage?: "team" | "members" | "slots";
 }>;
 
 function registrationIds(formData: FormData) {
@@ -59,18 +59,11 @@ function allocationFailure(reason: string) {
   if (reason === "inactive" || reason === "not_due" || reason === "team_channel") {
     return failValidation(it.adminBankInvalidSelection);
   }
+  if (reason === "slot_mismatch") return failValidation(it.adminBankSlotMismatch);
+  if (reason === "staff_free") return failValidation(it.adminBankStaffFreeSlots);
+  if (reason === "invalid_slots") return failValidation(it.adminBankInvalidSlots);
+  if (reason === "slot_channel") return failValidation(it.adminBankSlotsLocked);
   return failValidation(it.adminBankInvalid);
-}
-
-async function refreshRegistrationStatus(userIds: readonly string[]) {
-  for (const userId of userIds) {
-    try {
-      const workspace = await loadPlayerWorkspace(userId);
-      if (workspace) await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
-    } catch {
-      logger.error("bank_transfer.status_failed", { userId });
-    }
-  }
 }
 
 function revalidateBankPaths(editionId: string, transferId?: string) {
@@ -99,6 +92,13 @@ export async function recordTeamBankTransferAction(
     return failValidation(it.adminBankInvalid);
   }
 
+  const coverage = String(formData.get("coverage") ?? "people");
+  const playerSlots = coverage === "slots" ? parseSlotCount(String(formData.get("playerSlots") ?? "")) : null;
+  const staffSlots = coverage === "slots" ? parseSlotCount(String(formData.get("staffSlots") ?? "")) : null;
+  if (coverage === "slots" && (!playerSlots?.ok || !staffSlots?.ok)) {
+    return failValidation(it.adminBankInvalidSlots);
+  }
+
   const saved = await recordTeamBankTransfer({
     editionId,
     teamId,
@@ -106,11 +106,13 @@ export async function recordTeamBankTransferAction(
     reference,
     paidAt,
     recordedByUserId: access.userId,
-    registrationIds: registrationIds(formData),
+    registrationIds: coverage === "slots" ? [] : registrationIds(formData),
+    playerSlots: playerSlots?.ok ? playerSlots.value : null,
+    staffSlots: staffSlots?.ok ? staffSlots.value : null,
   });
   if (!saved.ok) return allocationFailure(saved.reason);
 
-  await refreshRegistrationStatus(saved.coveredUserIds);
+  await refreshProjectedRegistrationStatus(saved.coveredUserIds);
 
   const trace = await userAgentAndIp();
   await writeAuditLog({
@@ -126,6 +128,9 @@ export async function recordTeamBankTransferAction(
       receivedCents: saved.receivedCents,
       expectedCents: saved.expectedCents,
       paymentCount: saved.paymentCount,
+      coverage: saved.coverage,
+      playerSlots: playerSlots?.ok ? playerSlots.value : null,
+      staffSlots: staffSlots?.ok ? staffSlots.value : null,
     },
     ...trace,
   });
@@ -158,7 +163,7 @@ export async function updateTeamBankTransferPeopleAction(
   if (!saved.ok) return allocationFailure(saved.reason);
   if (!saved.changed) return failValidation(it.adminBankNoChange);
 
-  await refreshRegistrationStatus(saved.coveredUserIds);
+  await refreshProjectedRegistrationStatus(saved.coveredUserIds);
 
   const trace = await userAgentAndIp();
   await writeAuditLog({

@@ -1,6 +1,7 @@
 import type { Prisma } from "@generated/client";
 import { INVITE_TTL_DAYS } from "@/shared/config/app";
 import { prisma } from "@/shared/lib/prisma";
+import { syncTeamBankTransferSlots } from "@/features/payments/data/bank-transfer-slots";
 import { hashPassword } from "@/features/auth/domain/password";
 import { displayNameFromEmail, namesFromEmail } from "@/features/teams/domain/emailName";
 import {
@@ -403,6 +404,14 @@ async function linkPlayerToTeam(
     return { ok: false as const, reason: "edition_conflict" as const };
   }
 
+  if (input.category === "PLAYER") {
+    const lock = await tx.team.findUnique({
+      where: { id: input.teamId },
+      select: { rosterConfirmedAt: true },
+    });
+    if (lock?.rosterConfirmedAt) return { ok: false as const, reason: "roster_locked" as const };
+  }
+
   if (input.category === "STAFF") {
     await lockTeamRow(tx, input.teamId);
     const occupied = await tx.registration.count({
@@ -446,6 +455,7 @@ async function linkPlayerToTeam(
         status: "ACCOUNT_CREATED",
       },
     });
+    await syncTeamBankTransferSlots(tx, input.teamId);
     return { ok: true as const };
   }
 
@@ -453,6 +463,7 @@ async function linkPlayerToTeam(
     where: { id: existingRegistration.id },
     data: { status: "ACCOUNT_CREATED", teamId: input.teamId, category: input.category },
   });
+  await syncTeamBankTransferSlots(tx, input.teamId);
   return { ok: true as const };
 }
 
@@ -559,6 +570,9 @@ export async function enrollRepresentativeOnTeam(input: {
   return prisma.$transaction(async (tx) => {
     const team = await tx.team.findUnique({ where: { id: input.teamId } });
     if (!team) return { ok: false as const, reason: "not_found" as const };
+    if (input.category === "PLAYER" && team.rosterConfirmedAt) {
+      return { ok: false as const, reason: "roster_locked" as const };
+    }
     const user = await tx.user.findUnique({
       where: { id: input.userId },
       include: { playerProfile: true },
@@ -654,6 +668,7 @@ export async function getTeamForActor(teamId: string) {
   const include = {
     edition: { include: { competition: true } },
     school: true,
+    rosterConfirmedBy: { select: { name: true } },
     coachRegistration: {
       select: {
         id: true,

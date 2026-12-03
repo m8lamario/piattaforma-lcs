@@ -17,6 +17,7 @@ export type SchoolChecklistItemId =
   | "media"
   | "playerPayment"
   | "own"
+  | "confirm"
   | "medical";
 
 export type SchoolNextActionId = SchoolChecklistItemId | "staff" | "inviteStaff";
@@ -121,6 +122,7 @@ export function projectSchoolChecklist(input: {
   teamPaymentSucceeded: boolean;
   players: SchoolChecklistPlayer[];
   ownRegistrationDue: boolean;
+  rosterLocked: boolean;
 }): { items: SchoolChecklistItem[]; administrativeComplete: boolean; next: SchoolNextAction | null } {
   const active = input.players.filter((player) => !player.withdrawn);
   const roster = active.filter((player) => !player.isOwn);
@@ -181,6 +183,18 @@ export function projectSchoolChecklist(input: {
     item("media", mediaDue > 0 ? "todo" : "complete", rosterFilterHref("publication"), mediaDue, true),
     item("playerPayment", countStatus(paymentDue), rosterFilterHref("unpaid"), paymentDue, true),
   );
+
+  if (active.length > 0 || input.rosterLocked) {
+    items.push(
+      item(
+        "confirm",
+        input.rosterLocked ? "complete" : "todo",
+        "/squadra/conferma",
+        input.rosterLocked ? 0 : active.length,
+        true,
+      ),
+    );
+  }
 
   items.push(
     item("medical", medicalDue > 0 ? "attention" : "complete", rosterFilterHref("medical"), medicalDue, false),

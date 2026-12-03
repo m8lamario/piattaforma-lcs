@@ -1,5 +1,5 @@
 import { Prisma } from "@generated/client";
-import { centsToDecimalString, decimalToCents } from "@/features/payments/domain/fees";
+import { centsToDecimalString, decimalToCents, decimalToStaffCents } from "@/features/payments/domain/fees";
 import { prisma } from "@/shared/lib/prisma";
 
 export async function getEditionFeeBoard(editionId: string) {
@@ -44,7 +44,7 @@ export async function getEditionFeeBoard(editionId: string) {
     competitionName: edition.competition.name,
     defaults: {
       playerFeeCents: decimalToCents(edition.playerFeeAmount),
-      staffFeeCents: decimalToCents(edition.staffFeeAmount),
+      staffFeeCents: decimalToStaffCents(edition.staffFeeAmount),
       teamFeeCents: decimalToCents(edition.teamFeeAmount),
     },
     teams,

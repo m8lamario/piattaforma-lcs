@@ -33,6 +33,7 @@ function reasonLabel(reason: BankAllocationReason, provider: string | null) {
   }
   if (reason === "fee_missing") return it.adminBankReasonMissing;
   if (reason === "not_due") return it.adminBankReasonNotDue;
+  if (reason === "waived") return it.adminBankReasonWaived;
   if (reason === "insufficient") return it.adminBankReasonInsufficient;
   return it.adminBankInvalidSelection;
 }

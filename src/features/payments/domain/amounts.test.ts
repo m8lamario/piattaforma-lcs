@@ -47,5 +47,13 @@ describe("payment amounts and cover", () => {
     expect(
       isPaymentCovered({ mode: "TEAM", playerSucceeded: true, teamSucceeded: false }),
     ).toBe(false);
+    expect(
+      isPaymentCovered({ mode: "PLAYER", playerSucceeded: false, teamSucceeded: false, waived: true }),
+    ).toBe(true);
+  });
+
+  it("non propone checkout staff se la quota è zero", () => {
+    expect(staffCheckoutAmount({ paymentMode: "PLAYER", staffFeeAmount: 0 })).toBeNull();
+    expect(staffCheckoutAmount({ paymentMode: "PLAYER", staffFeeAmount: "0.00" })).toBeNull();
   });
 });

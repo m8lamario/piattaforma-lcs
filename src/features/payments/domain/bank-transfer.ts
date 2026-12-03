@@ -95,6 +95,7 @@ export function quoteBankTransfer(input: {
       continue;
     }
     const fee = input.feeFor(member.category);
+    if (fee.status === "free") continue;
     if (fee.status !== "ready") {
       missing.push(member.name);
       continue;
@@ -121,7 +122,7 @@ export function quoteBankTransfer(input: {
   };
 }
 
-export type BankAllocationBlock = "inactive" | "paid_elsewhere" | "fee_missing" | "not_due";
+export type BankAllocationBlock = "inactive" | "paid_elsewhere" | "fee_missing" | "not_due" | "waived";
 
 export type BankAllocationPerson = {
   registrationId: string;
@@ -171,6 +172,7 @@ export function describeBankAllocationPerson(input: {
   if (!linked) {
     if (!isActiveForBankTransfer(input.registrationStatus)) blocked = "inactive";
     else if (input.otherProvider) blocked = "paid_elsewhere";
+    else if (input.fee.status === "free") blocked = "waived";
     else if (input.fee.status === "not_due") blocked = "not_due";
     else if (input.fee.status !== "ready") blocked = "fee_missing";
   }

@@ -10,14 +10,28 @@ import fields from "@/shared/ui/form.module.css";
 
 type Props = {
   covered: boolean;
+  waived?: boolean;
   teamOnly: boolean;
   amountLabel: string | null;
   missing: boolean;
   currency: string;
 };
 
-export function PlayerPaymentForm({ covered, teamOnly, amountLabel, missing, currency }: Props) {
+export function PlayerPaymentForm({ covered, waived, teamOnly, amountLabel, missing, currency }: Props) {
   const [state, action, pending] = useActionState(async () => startPlayerCheckoutAction(), undefined);
+
+  if (waived) {
+    return (
+      <div className={fields.form}>
+        <p className={`${fields.banner} ${fields.bannerOk}`} role="status">
+          {it.paymentWaived}
+        </p>
+        <div className={`${fields.actions} ${fields.sticky}`}>
+          <ButtonLink href="/area/registrazione">{it.ctaContinue}</ButtonLink>
+        </div>
+      </div>
+    );
+  }
 
   if (covered) {
     return (

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   centsToDecimalString,
   decimalToCents,
+  decimalToStaffCents,
   parseEuroToCents,
+  parseStaffFeeCents,
   resolveParticipantFee,
   resolveTeamFee,
 } from "./fees";
@@ -106,5 +108,54 @@ describe("quote squadra", () => {
     expect(parseEuroToCents("abc")).toEqual({ ok: false });
     expect(decimalToCents("40.5")).toBe(4050);
     expect(centsToDecimalString(4050)).toBe("40.50");
+    expect(centsToDecimalString(0)).toBe("0.00");
+  });
+
+  it("tratta lo zero solo sulla quota staff come gratuito", () => {
+    expect(parseStaffFeeCents("0")).toEqual({ ok: true, cents: 0 });
+    expect(parseStaffFeeCents("0,00")).toEqual({ ok: true, cents: 0 });
+    expect(parseStaffFeeCents("-1")).toEqual({ ok: false });
+    expect(decimalToStaffCents("0")).toBe(0);
+    expect(decimalToStaffCents("0.00")).toBe(0);
+    expect(
+      resolveParticipantFee({
+        category: "STAFF",
+        paymentMode: "PLAYER",
+        teamPlayerFeeCents: null,
+        teamStaffFeeCents: null,
+        editionPlayerFee: edition.player,
+        editionStaffFee: "0.00",
+      }),
+    ).toEqual({ status: "free" });
+    expect(
+      resolveParticipantFee({
+        category: "STAFF",
+        paymentMode: "PLAYER",
+        teamPlayerFeeCents: null,
+        teamStaffFeeCents: 0,
+        editionPlayerFee: edition.player,
+        editionStaffFee: edition.staff,
+      }),
+    ).toEqual({ status: "free" });
+    expect(
+      resolveParticipantFee({
+        category: "STAFF",
+        paymentMode: "TEAM",
+        teamPlayerFeeCents: null,
+        teamStaffFeeCents: 0,
+        editionPlayerFee: edition.player,
+        editionStaffFee: "0.00",
+      }),
+    ).toEqual({ status: "not_due" });
+    expect(
+      resolveParticipantFee({
+        category: "PLAYER",
+        paymentMode: "PLAYER",
+        teamPlayerFeeCents: 0,
+        teamStaffFeeCents: null,
+        editionPlayerFee: edition.player,
+        editionStaffFee: "0.00",
+      }),
+    ).toEqual({ status: "missing" });
   });
 });

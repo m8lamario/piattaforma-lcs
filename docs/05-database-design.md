@@ -112,8 +112,8 @@ Un rappresentante che è anche giocatore ha `TEAM_REPRESENTATIVE` + membership `
 - `playerFeeAmount` Decimal, `currency` default `EUR`
 - `paymentMode` PLAYER | TEAM | BOTH
 - `teamFeeAmount` opzionale
-- `staffFeeAmount` Decimal, default `5`: quota individuale dello staff tecnico per quell’edizione. Il partecipante non la invia.
-- Queste tre quote sono la **predefinita dell’edizione**. Una squadra può sostituirle con `playerFeeCents`, `staffFeeCents`, `teamFeeCents` (interi, centesimi, null = usa la predefinita). Cambiare la predefinita non riscrive le quote già personalizzate. La risoluzione è: quota squadra, altrimenti quota edizione. Senza un importo positivo il checkout non parte.
+- `staffFeeAmount` Decimal, default `5`: quota individuale dello staff tecnico per quell’edizione. Il partecipante non la invia. `0` è ammesso solo sulla quota staff (predefinita o override di squadra): lo staff è gratuito, il pagamento risulta coperto senza checkout. Giocatore e squadra restano importi maggiori di zero.
+- Queste tre quote sono la **predefinita dell’edizione**. Una squadra può sostituirle con `playerFeeCents`, `staffFeeCents`, `teamFeeCents` (interi, centesimi, null = usa la predefinita). Cambiare la predefinita non riscrive le quote già personalizzate. La risoluzione è: quota squadra, altrimenti quota edizione. Senza un importo positivo il checkout non parte, salvo quota staff a `0` (gratuita).
 - `isActive`
 - `medicalCertificateKind` `COMPETITIVE` | `NON_COMPETITIVE`, default `COMPETITIVE`: tipo di certificato medico richiesto ai giocatori di quell’edizione. Non è duplicato sulla squadra né sul documento come requisito corrente: al caricamento si fotografa `Document.requiredKindAtUpload`. Un cambio successivo non riscrive i documenti già `APPROVED` / `REJECTED` / `EXPIRED` / `REPLACED`.
 
@@ -130,6 +130,9 @@ Un rappresentante che è anche giocatore ha `TEAM_REPRESENTATIVE` + membership `
 - contactName / contactEmail placeholder referente
 - `playerFeeCents`, `staffFeeCents`, `teamFeeCents` opzionali: override in centesimi per quella squadra e quella edizione. Null segue la quota dell’edizione.
 - `coachRegistrationId` opzionale: uno staff tecnico della stessa squadra, ancora in rosa. Se l’iscrizione diventa `WITHDRAWN` o `REMOVED`, o cambia squadra o categoria, il puntatore si azzera e la squadra risulta senza allenatore.
+- `rosterConfirmedAt` / `rosterConfirmedByUserId` opzionali: lock rapido della rosa confermata dal rappresentante. Null = rosa ancora modificabile. La riapertura Super Admin azzera questi campi e non cancella lo storico.
+
+**RosterConfirmation** — conferma append-only della rosa. Snapshot Json solo `registrationId`, nome, cognome, numero maglia, taglia (niente CF, email, file). `confirmedByUserId`; in riapertura `revokedAt`, `revokedByUserId`, `revokeReason`. Indice unico parziale Postgres: una riga attiva (`revokedAt` IS NULL) per `teamId`. Audit `ROSTER_CONFIRMED` e `ROSTER_CONFIRMATION_REVOKED` senza PII extra.
 
 **PlayerInvite** e **StaffInvite** — scope TEAM. Non hanno `editionId`: l’edizione è `team.editionId` e la competition è `team.edition.competitionId`. Il redeem usa solo il token; il client non sceglie la squadra.
 
@@ -240,6 +243,7 @@ Mai un flag denormalizzato `privacyAccepted` sul User come unica prova.
 - I Payment collegati (`bankTransferId`, `recordedByUserId`) segnano la copertura.
 - In modalità TEAM una riga di squadra con l’importo ricevuto copre la rosa, anche le iscrizioni successive. Le quote individuali sono `not_due` e non si associano una per una.
 - In modalità PLAYER o BOTH il Super Admin sceglie i giocatori e lo staff. Ogni nuova riga fotografa la quota di quella persona (giocatore o staff, override di squadra altrimenti predefinita di edizione). Si possono aggiungere persone iscritte dopo la registrazione del bonifico, finché la somma degli snapshot non supera `amount`. Le righe già collegate restano anche se una conferma precedente superava l’importo ricevuto: si possono rimuovere, non se ne aggiungono altre finché il residuo non basta. Rimuovere cancella solo quel Payment `bank_transfer` e lo stato iscrizione si ricalcola. Un `SUCCEEDED` di un altro provider non si modifica e impedisce una seconda copertura. Un solo `SUCCEEDED` per `registrationId`.
+- Sullo stesso bonifico si possono indicare `playerSlots` e `staffSlots` (interi, entrambi valorizzati). Null su entrambi = bonifico solo a nomi. L’importo ricevuto deve coincidere con `posti giocatore × quota giocatore + posti staff × quota staff` del momento. Quota staff gratuita: i posti staff non si impostano. I posti si riassegnano in transazione a ogni registrazione, iscrizione, ritiro o rimozione: due code distinte, primi attivi per `createdAt` ancora scoperti, Payment `bank_transfer` `SUCCEEDED` sul bonifico più vecchio che ha ancora posti. Chi ha già un `SUCCEEDED` di un altro provider o di un bonifico a nomi non occupa un posto. Ritiro o rimozione cancella solo quel pagamento di posto e il posto passa al successivo attivo.
 - `expectedAmount` resta il totale scoperto al momento della registrazione (o l’importo ricevuto, se allora non c’era nessuno da coprire). Non si ricalcola quando si associano persone in seguito.
 
 Documenti, consensi e token di consenso restano sulla Registration: edition e competition si raggiungono da lì, senza duplicare le FK. Notification è per utente. AuditLog è append-only (`entityType` + `entityId`), senza scope duplicato. School resta globale e riusabile tra edizioni. `Competition.parentId` è un sotto-torneo opzionale, non un’edizione.
@@ -270,7 +274,7 @@ Indici: `EmailMessage` status+queuedAt, purpose+queuedAt, userId, actorUserId, p
 
 - actorUserId nullable (sistema)
 - actorKind USER|GUARDIAN_LINK|SYSTEM, actorRole, guardianId, authorizationId, legalDocumentVersionId
-- action (enum string: DOCUMENT_VIEW, DOCUMENT_INSPECT, DOCUMENT_AI_LIST, DOCUMENT_AI_VIEW, DOCUMENT_AI_APPROVE, DOCUMENT_AI_FLAG, DOCUMENT_AI_APPROVAL_REVOKED, CONSENT_ACCEPT, GUARDIAN_AUTHORIZE, …). `DOCUMENT_INSPECT` non contiene testo OCR. I log AI non contengono file, token o header Authorization.
+- action (enum string: DOCUMENT_VIEW, DOCUMENT_INSPECT, DOCUMENT_AI_LIST, DOCUMENT_AI_VIEW, DOCUMENT_AI_APPROVE, DOCUMENT_AI_FLAG, DOCUMENT_AI_APPROVAL_REVOKED, CONSENT_ACCEPT, GUARDIAN_AUTHORIZE, ROSTER_CONFIRMED, ROSTER_CONFIRMATION_REVOKED, …). `DOCUMENT_INSPECT` non contiene testo OCR. I log AI non contengono file, token o header Authorization. `ROSTER_CONFIRMED` / `ROSTER_CONFIRMATION_REVOKED` senza CF, email o file; la riapertura porta il motivo in metadata.
 - entityType, entityId
 - metadata Json redatto
 - ip, userAgent

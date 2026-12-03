@@ -85,11 +85,21 @@ export default async function TeamInvitesPage() {
             >
               <TeamLinkPanel url={joinUrl} teamName={team.name} />
             </Panel>
-            <Panel title={it.invitesEmailPanel} description={it.teamInviteHelp} icon="mail">
-              <InviteForm teamId={teamId} />
-              <Disclosure summary={it.invitesCsvToggle} icon="upload" variant="boxed">
-                <BulkInviteForm teamId={teamId} />
-              </Disclosure>
+            <Panel
+              title={it.invitesEmailPanel}
+              description={team.rosterConfirmedAt ? it.rosterInvitesLocked : it.teamInviteHelp}
+              icon="mail"
+            >
+              {team.rosterConfirmedAt ? (
+                <p>{it.rosterInvitesLocked}</p>
+              ) : (
+                <>
+                  <InviteForm teamId={teamId} />
+                  <Disclosure summary={it.invitesCsvToggle} icon="upload" variant="boxed">
+                    <BulkInviteForm teamId={teamId} />
+                  </Disclosure>
+                </>
+              )}
             </Panel>
           </div>
         ) : null}

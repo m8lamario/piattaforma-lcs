@@ -24,6 +24,7 @@ const CAUSES: { filter: keyof RosterCauseCounts; label: string }[] = [
   { filter: "guardian", label: it.rosterFilterGuardian },
   { filter: "unpaid", label: it.rosterFilterUnpaid },
   { filter: "medical", label: it.rosterFilterMedical },
+  { filter: "jersey", label: it.rosterFilterJersey },
 ];
 
 const FILTER_LABEL: Partial<Record<RosterFilter, string>> = {
@@ -32,6 +33,7 @@ const FILTER_LABEL: Partial<Record<RosterFilter, string>> = {
   guardian: it.rosterFilterGuardian,
   unpaid: it.rosterFilterUnpaid,
   medical: it.rosterFilterMedical,
+  jersey: it.rosterFilterJersey,
 };
 
 export function RosterStrip({

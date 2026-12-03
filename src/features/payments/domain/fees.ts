@@ -7,23 +7,39 @@ export type PaymentMode = "PLAYER" | "TEAM" | "BOTH";
 export type FeeResolution =
   | { status: "not_due" }
   | { status: "missing" }
+  | { status: "free" }
   | { status: "ready"; cents: number };
 
 const EURO_AMOUNT = /^\d+(\.\d{1,2})?$/;
 
-export function parseEuroToCents(raw: string): { ok: true; cents: number } | { ok: false } {
+function parseEuroAmount(raw: string, minCents: number): { ok: true; cents: number } | { ok: false } {
   const text = raw.trim().replace(",", ".");
   if (!EURO_AMOUNT.test(text)) return { ok: false };
   const [whole, frac = ""] = text.split(".");
   const cents = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
-  if (!Number.isSafeInteger(cents) || cents < 1 || cents > MAX_FEE_CENTS) return { ok: false };
+  if (!Number.isSafeInteger(cents) || cents < minCents || cents > MAX_FEE_CENTS) return { ok: false };
   return { ok: true, cents };
+}
+
+export function parseEuroToCents(raw: string): { ok: true; cents: number } | { ok: false } {
+  return parseEuroAmount(raw, 1);
+}
+
+export function parseStaffFeeCents(raw: string): { ok: true; cents: number } | { ok: false } {
+  return parseEuroAmount(raw, 0);
 }
 
 export function decimalToCents(amount: { toString(): string } | number | null | undefined): number | null {
   if (amount === null || amount === undefined) return null;
   const text = typeof amount === "number" ? amount.toFixed(2) : amount.toString();
   const parsed = parseEuroToCents(text);
+  return parsed.ok ? parsed.cents : null;
+}
+
+export function decimalToStaffCents(amount: { toString(): string } | number | null | undefined): number | null {
+  if (amount === null || amount === undefined) return null;
+  const text = typeof amount === "number" ? amount.toFixed(2) : amount.toString();
+  const parsed = parseStaffFeeCents(text);
   return parsed.ok ? parsed.cents : null;
 }
 
@@ -54,6 +70,23 @@ function pickOverride(overrideCents: number | null | undefined, editionAmount: {
   return cents === null ? { status: "missing" } : { status: "ready", cents };
 }
 
+function pickStaffOverride(
+  overrideCents: number | null | undefined,
+  editionAmount: { toString(): string } | number | null | undefined,
+): FeeResolution {
+  if (overrideCents != null) {
+    if (!Number.isInteger(overrideCents) || overrideCents < 0 || overrideCents > MAX_FEE_CENTS) {
+      return { status: "missing" };
+    }
+    if (overrideCents === 0) return { status: "free" };
+    return { status: "ready", cents: overrideCents };
+  }
+  const cents = decimalToStaffCents(editionAmount);
+  if (cents === null) return { status: "missing" };
+  if (cents === 0) return { status: "free" };
+  return { status: "ready", cents };
+}
+
 export function resolveListedParticipantFee(input: {
   category: ParticipantCategory;
   teamPlayerFeeCents: number | null;
@@ -62,7 +95,7 @@ export function resolveListedParticipantFee(input: {
   editionStaffFee: { toString(): string } | number | null | undefined;
 }): FeeResolution {
   if (input.category === "STAFF") {
-    return pickOverride(input.teamStaffFeeCents, input.editionStaffFee);
+    return pickStaffOverride(input.teamStaffFeeCents, input.editionStaffFee);
   }
   return pickOverride(input.teamPlayerFeeCents, input.editionPlayerFee);
 }

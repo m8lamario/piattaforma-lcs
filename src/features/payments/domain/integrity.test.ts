@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  feeCheckoutBlocker,
   playerCheckoutBlocker,
   shouldExpireOpenCheckout,
   teamCheckoutBlocker,
@@ -19,6 +20,12 @@ describe("checkout blockers", () => {
 
   it("consente il primo checkout", () => {
     expect(playerCheckoutBlocker({ covered: false, amount: 40 })).toBeNull();
+  });
+
+  it("chiude il checkout se la quota staff è gratuita", () => {
+    expect(
+      feeCheckoutBlocker({ covered: false, fee: { status: "free" }, channel: "player" }),
+    ).toBe("PAYMENT_ALREADY_COMPLETED");
   });
 
   it("scade il checkout Stripe solo se l’importo PENDING è diverso", () => {

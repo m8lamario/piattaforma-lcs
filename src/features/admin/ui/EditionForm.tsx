@@ -124,6 +124,7 @@ export function EditionForm({ mode, edition, canManageFees = false }: Props) {
               inputMode="decimal"
               defaultValue={edition?.staffFeeAmount ?? "5"}
             />
+            <p className={fields.help}>{it.adminStaffFeeZeroHelp}</p>
           </div>
           <div className={fields.field}>
             <label className={fields.label} htmlFor="teamFeeAmount">

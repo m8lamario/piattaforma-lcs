@@ -9,7 +9,10 @@ export const leagueRegistrationSelect = {
       id: true,
       name: true,
       schoolId: true,
+      playerFeeCents: true,
+      staffFeeCents: true,
       school: { select: { id: true, name: true, city: true } },
+      edition: { select: { playerFeeAmount: true, staffFeeAmount: true } },
     },
   },
   playerProfile: {

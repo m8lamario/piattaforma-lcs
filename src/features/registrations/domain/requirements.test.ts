@@ -115,6 +115,18 @@ describe("projectChecklist", () => {
     expect(projectRegistrationStatus(data, checklist)).toBe("APPROVED");
   });
 
+  it("chiude il pagamento se la quota individuale è gratuita", () => {
+    const data = evidence({
+      category: "STAFF",
+      medicalStatus: "none",
+      mediaDecision: "submitted",
+      payment: { mode: "PLAYER", playerSucceeded: false, teamSucceeded: false, waived: true },
+    });
+    const checklist = projectChecklist(defaultRequirements, data);
+    expect(checklist.find((item) => item.code === "PAYMENT")?.status).toBe("complete");
+    expect(projectRegistrationStatus(data, checklist)).toBe("APPROVED");
+  });
+
   it("obbliga il certificato al giocatore e lo esclude dallo staff", () => {
     const player = projectChecklist(defaultRequirements, evidence({ medicalStatus: "none", mediaDecision: "submitted" }));
     const staffEvidence = evidence({

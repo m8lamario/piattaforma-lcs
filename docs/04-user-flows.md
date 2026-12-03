@@ -102,6 +102,19 @@ Il riquadro **Prossimo passo** propone la prima azione che il referente può dav
 3. Quota di squadra, se l’edizione la chiede alla scuola e l’importo è configurato. Importo assente: attesa dell’organizzazione, non un passo cliccabile.
 4. Iscrizione personale del referente, **solo se ha già scelto** giocatore o staff e gli restano adempimenti. Finché può ancora scegliere «solo referente», il passo non compare e non si apre `/area/registrazione` (senza iscrizione personale quella pagina torna in dashboard). Dopo la scelta il modulo resta in dashboard (`#ruolo`); i buchi del referente non si contano di nuovo tra i giocatori della rosa.
 5. Buchi della rosa: dati, autorizzazione del genitore, privacy, liberatorie, quote. Se un’email al genitore è rimbalzata, il titolo lo dice (senza mostrare l’indirizzo). I certificati restano fuori dal passo amministrativo.
+6. Conferma della rosa su `/squadra/conferma`, ultimo adempimento amministrativo della squadra. Il certificato, l’allenatore, lo staff e la quota di squadra non bloccano questo passo.
+
+## 2d. Conferma della rosa
+
+La conferma vive sulla **squadra**, non sulla scuola: un referente con più squadre conferma ciascuna dal selettore. Ruolo: `team:update_roster`.
+
+Gate: ogni giocatore attivo ha chiuso gli adempimenti amministrativi (dati, genitore, privacy, liberatorie, quota individuale); ogni numero maglia è presente e univoco; la taglia è una di XS–XXL. Serve almeno un giocatore. Non contano ritirati e rimossi. Il referente iscritto come giocatore sì. Non bloccano: certificato mancante, rifiutato o scaduto; attesa del secondo genitore per foto e video; staff, allenatore, quota di squadra.
+
+Se la rosa non è pronta, `/squadra/conferma` elenca i buchi con i filtri già usati in `/squadra` (dati, genitore, quota, numero). Nessun pulsante di conferma. Se è pronta: avviso su cosa si blocca (anagrafica, numeri, composizione) e cosa resta aperto (certificato); un giocatore alla volta con casella «Questi dati sono esatti»; riepilogo taglie e dichiarazione finale. Il server ricalcola il gate in transazione: se i dati sono cambiati, rifiuta (`TEAM_ROSTER_STALE`) e ripropone il controllo. Le caselle devono coprire esattamente i giocatori attivi.
+
+Dopo la conferma: banner con data e nome di chi ha confermato; moduli di modifica anagrafica, numero, genitore, rimozione e nuove iscrizioni giocatore spariscono. Restano aperti upload/sostituzione certificato (anche Super Admin al posto del giocatore), revisione staff, designazione allenatore, inviti staff, revoca consensi facoltativi, pagamento quota di squadra. Gli inviti giocatore pending si revocano.
+
+Riapertura: solo Super Admin da `/admin/squadre/[id]`, motivo obbligatorio (≥ 8 caratteri). Azzera il lock, conserva la riga di conferma con snapshot e `revokedAt`, audit `ROSTER_CONFIRMATION_REVOKED`. La scuola rifà il controllo.
 
 ## 2c. Email del genitore non raggiungibile
 
@@ -200,6 +213,21 @@ flowchart TD
 ```
 
 Nessun dato carta nel nostro DB. Con `PAYMENT_DRIVER=stripe` il webhook firmato è la fonte di verità; la pagina esito non marca SUCCEEDED. Con `stub` resta la conferma interna sul return URL. Idempotenza su `providerPaymentId`.
+
+Quota staff a `0`: lo staff non apre il checkout, la checklist pagamento è completa e l’iscrizione può arrivare a `APPROVED` se il resto è a posto. In modalità TEAM la quota individuale resta `not_due` (si aspetta il pagamento della scuola).
+
+Bonifico in modalità PLAYER/BOTH: oltre all’associazione per nome, il Super Admin può coprire un numero di posti giocatore e, se la quota staff non è gratuita, di posti staff. Chi si iscrive dopo è coperto in automatico, in ordine di iscrizione, finché i posti bastano. Un bonifico di squadra in modalità TEAM copre già tutta la rosa.
+
+```mermaid
+flowchart TD
+  join[Nuova iscrizione]
+  pool[Posti residui del bonifico]
+  cover[Payment bank_transfer]
+  open[Quota ancora dovuta]
+  join --> pool
+  pool -->|entro il numero| cover
+  pool -->|oltre il numero| open
+```
 
 ## 8. Correzioni
 

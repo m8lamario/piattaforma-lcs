@@ -5,6 +5,7 @@ import { PersonalDataForm } from "@/features/players/ui/PersonalDataForm";
 import { PersonalRegistrationPanel } from "@/features/registrations/ui/PersonalRegistrationPanel";
 import { Button } from "@/shared/ui/Button";
 import { it } from "@/shared/i18n/it";
+import fields from "@/shared/ui/form.module.css";
 import styles from "./RepresentativeDashboard.module.css";
 import type { RepresentativeOwnRegistration } from "./representativeOwn";
 import {
@@ -20,9 +21,10 @@ type Props = {
   teamId: string;
   category: Category;
   own: RepresentativeOwnRegistration;
+  rosterLocked?: boolean;
 };
 
-export function RepresentativeRegistration({ teamId, category, own }: Props) {
+export function RepresentativeRegistration({ teamId, category, own, rosterLocked = false }: Props) {
   const settled =
     own.projectedStatus === "WITHDRAWN" ||
     own.projectedStatus === "REMOVED" ||
@@ -70,6 +72,9 @@ export function RepresentativeRegistration({ teamId, category, own }: Props) {
   }
 
   if (personalOpen) {
+    if (rosterLocked && category === "PLAYER") {
+      return <p className={`${fields.banner} ${fields.bannerInfo}`}>{it.rosterLockedNotice}</p>;
+    }
     return (
       <PersonalDataForm
         email={own.email}

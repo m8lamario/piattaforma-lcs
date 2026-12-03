@@ -223,6 +223,16 @@ describe("righe pagamento MCP", () => {
     expect(summary.per_metodo.stripe).toBe(31);
   });
 
+  it("non lascia una riga in attesa per lo staff gratuito", () => {
+    const rows = paymentRowsForRegistration(
+      source({
+        category: "STAFF",
+        listedFee: { status: "free" },
+      }),
+    );
+    expect(rows).toEqual([]);
+  });
+
   it("con from/to esclude le righe senza data", () => {
     const rows = paymentRowsForRegistration(source());
     expect(filterPaymentRows(rows, { from: "2026-01-01" })).toHaveLength(0);

@@ -27,6 +27,8 @@ export default async function AdminBankTransferDetailPage({ params }: Props) {
   if (!transfer) notFound();
 
   const active = transfer.people.filter((person) => person.blocked !== "inactive" || person.linkedCents != null);
+  const covered =
+    transfer.channel === "slots" ? active.filter((person) => person.linkedCents != null) : active;
 
   return (
     <AdminFrame path="/admin/pagamenti" actor={actor}>
@@ -60,16 +62,25 @@ export default async function AdminBankTransferDetailPage({ params }: Props) {
             {it.adminBankDate}: {paymentDateLabel(transfer.paidAt)} · {it.adminBankOperator}: {transfer.operator}
           </p>
           {transfer.channel === "team" ? <p className={styles.meta}>{it.adminBankTeamLocked}</p> : null}
+          {transfer.channel === "slots" ? <p className={styles.meta}>{it.adminBankSlotsLocked}</p> : null}
         </section>
 
-        {transfer.channel === "team" ? (
+        {transfer.channel === "team" || transfer.channel === "slots" ? (
           <section className={styles.sideCard}>
-            <h2 className={styles.sectionTitle}>{it.adminBankCovered}</h2>
-            {active.length === 0 ? (
+            <h2 className={styles.sectionTitle}>
+              {transfer.channel === "slots" ? it.adminBankSlotsCovered : it.adminBankCovered}
+            </h2>
+            {transfer.channel === "slots" ? (
+              <p className={styles.meta}>
+                {it.adminBankSlotsUsed}: {transfer.usedPlayerSlots}/{transfer.playerSlots ?? 0} {it.categoryPlayer} ·{" "}
+                {transfer.usedStaffSlots}/{transfer.staffSlots ?? 0} {it.categoryStaff}
+              </p>
+            ) : null}
+            {covered.length === 0 ? (
               <p className={styles.meta}>{it.adminBankNoPeople}</p>
             ) : (
               <ul className={styles.confirmList}>
-                {active.map((person) => (
+                {covered.map((person) => (
                   <li key={person.registrationId}>
                     {person.name || it.adminBankUnnamed} · {person.category === "STAFF" ? it.adminFeesStaff : it.adminFeesPlayer}
                   </li>

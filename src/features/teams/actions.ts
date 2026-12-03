@@ -29,6 +29,7 @@ import {
   redeemPathCode,
 } from "@/features/teams/domain/invite";
 import { fail, failValidation, userMessage, type ActionFailure, type ActionState } from "@/shared/errors";
+import { prisma } from "@/shared/lib/prisma";
 import { viewWriteDenial } from "@/shared/lib/readOnlyGuard";
 import { parseBulkInviteCsv } from "@/features/teams/domain/bulk";
 import { registrationReminder } from "@/features/teams/domain/reminder";
@@ -36,7 +37,7 @@ import { extractInviteToken, isWellFormedInviteToken } from "@/features/teams/do
 import { ensureEmailVerification } from "@/features/auth/data/emailVerification";
 import { emailVerificationPath } from "@/features/auth/domain/verify";
 import { isRegistrationWindowOpen } from "@/features/registrations/domain/window";
-import { loadPlayerWorkspace } from "@/features/registrations/data/workspace";
+import { loadPlayerWorkspace, refreshProjectedRegistrationStatus } from "@/features/registrations/data/workspace";
 import { createNotification } from "@/features/notifications/data/notifications";
 import {
   attachExistingUserToInvite,
@@ -55,6 +56,7 @@ import {
   revokePlayerInvite,
 } from "@/features/teams/data/invites";
 import { updateMembershipRoster } from "@/features/teams/data/roster";
+import { confirmTeamRoster, teamHasRosterLock } from "@/features/teams/data/rosterConfirmation";
 import {
   createInviteSchema,
   joinTeamSchema,
@@ -62,11 +64,14 @@ import {
   redeemInviteSchema,
   representativeJoinSchema,
 } from "@/features/teams/schemas/invite";
+import { confirmRosterSchema } from "@/features/teams/schemas/rosterConfirmation";
 import { removePlayerFromTeam } from "@/features/admin/data/lifecycle";
 import { removePlayerSchema } from "@/features/admin/schemas/lifecycle";
 
 function joinFailureCode(reason: string) {
   switch (reason) {
+    case "roster_locked":
+      return "TEAM_ROSTER_LOCKED" as const;
     case "staff_limit":
       return "TEAM_STAFF_LIMIT" as const;
     case "category_conflict":
@@ -145,6 +150,9 @@ export async function createInviteAction(
   );
   if (blocker) {
     return fail(inviteCreateBlockerCode(blocker));
+  }
+  if (await teamHasRosterLock(team.id)) {
+    return fail("TEAM_ROSTER_LOCKED");
   }
 
   const rateKey = await clientKey(`invite:${session.user.id}`);
@@ -460,6 +468,9 @@ export async function joinTeamAction(
   ) {
     return fail("REGISTRATION_WINDOW_CLOSED");
   }
+  if (parsed.data.category === "PLAYER" && team.rosterConfirmedAt) {
+    return fail("TEAM_ROSTER_LOCKED");
+  }
 
   const session = await auth();
   const context = await loadRedeemContext(parsed.data.email);
@@ -572,6 +583,9 @@ export async function attachTeamLinkAction(formData: FormData) {
   if (!category.success) {
     return failValidation("Scegli se partecipi come giocatore o come staff tecnico.");
   }
+  if (category.data === "PLAYER" && team.rosterConfirmedAt) {
+    return fail("TEAM_ROSTER_LOCKED");
+  }
 
   let result: Awaited<ReturnType<typeof attachExistingUserToTeamLink>>;
   try {
@@ -652,6 +666,7 @@ export async function selectTeamAction(formData: FormData) {
   revalidatePath("/squadra");
   revalidatePath("/squadra/inviti");
   revalidatePath("/squadra/scuola");
+  revalidatePath("/squadra/conferma");
   revalidatePath("/area");
 }
 
@@ -673,6 +688,9 @@ export async function resendInviteAction(
     })
   ) {
     return fail("REGISTRATION_WINDOW_CLOSED");
+  }
+  if (await teamHasRosterLock(team.id)) {
+    return fail("TEAM_ROSTER_LOCKED");
   }
   const existing = await getPlayerInviteForTeam(inviteId, teamId);
   if (!existing) return fail("INVITE_NOT_FOUND");
@@ -732,6 +750,9 @@ export async function bulkInviteAction(
     })
   ) {
     return fail("REGISTRATION_WINDOW_CLOSED");
+  }
+  if (await teamHasRosterLock(team.id)) {
+    return fail("TEAM_ROSTER_LOCKED");
   }
   const rateKey = await clientKey(`bulk-invite:${access.session!.user!.id}`);
   if (!(await consumeRateLimit(rateKey, RATE_LIMITS.bulkInvite.limit, RATE_LIMITS.bulkInvite.windowMs))) {
@@ -827,6 +848,7 @@ export async function updateRosterRowAction(formData: FormData) {
   const access = await requireTeamAction(teamId, "team:update_roster");
   if (isDenied(access)) return;
   if (!membershipId) return;
+  if (await teamHasRosterLock(teamId)) return;
   await updateMembershipRoster({ membershipId, teamId, jerseyNumber, rosterRole });
   revalidatePath("/squadra");
   revalidatePath("/area/squadra");
@@ -849,6 +871,13 @@ export async function removePlayerAction(
     if (access.code === "FORBIDDEN_TEAM_MANAGE") return fail("LIFECYCLE_REMOVE_FORBIDDEN");
     return access;
   }
+  if (await teamHasRosterLock(parsed.data.teamId)) {
+    const membership = await prisma.teamMembership.findFirst({
+      where: { id: parsed.data.membershipId, teamId: parsed.data.teamId },
+      select: { role: true },
+    });
+    if (membership?.role !== "STAFF") return fail("TEAM_ROSTER_LOCKED");
+  }
   const rateKey = await clientKey(`lifecycle:${access.session.user!.id}`);
   if (!(await consumeRateLimit(rateKey, RATE_LIMITS.lifecycle.limit, RATE_LIMITS.lifecycle.windowMs))) {
     return fail("RATE_LIMITED");
@@ -862,6 +891,9 @@ export async function removePlayerAction(
   if (!result.ok) {
     return fail(result.code);
   }
+  await refreshProjectedRegistrationStatus(
+    result.touchedUserIds.filter((userId) => userId !== result.plan.userId),
+  );
   revalidatePath("/squadra");
   revalidatePath("/squadra/inviti");
   revalidatePath("/area");
@@ -893,6 +925,9 @@ export async function joinRepresentativeAsParticipantAction(
     })
   ) {
     return fail("REGISTRATION_WINDOW_CLOSED");
+  }
+  if (parsed.data.category === "PLAYER" && team.rosterConfirmedAt) {
+    return fail("TEAM_ROSTER_LOCKED");
   }
 
   try {
@@ -957,4 +992,54 @@ export async function designateCoachAction(
   revalidatePath("/area");
   revalidatePath("/squadra");
   return { done: true };
+}
+
+export async function confirmRosterAction(
+  _prev: ActionFailure | { ok: true } | undefined,
+  formData: FormData,
+): Promise<ActionFailure | { ok: true }> {
+  const parsed = confirmRosterSchema.safeParse({
+    teamId: formData.get("teamId"),
+    fingerprint: formData.get("fingerprint"),
+    reviewedIds: formData.getAll("reviewedId").map(String),
+    lockConfirm: formData.get("lockConfirm") === "on" ? "on" : "",
+  });
+  if (!parsed.success) {
+    return fail("TEAM_ROSTER_REVIEW_INCOMPLETE");
+  }
+  const access = await requireTeamAction(parsed.data.teamId, "team:update_roster");
+  if (isDenied(access)) return access;
+  const rateKey = await clientKey(`roster-confirm:${access.session.user!.id}`);
+  if (!(await consumeRateLimit(rateKey, RATE_LIMITS.rosterConfirm.limit, RATE_LIMITS.rosterConfirm.windowMs))) {
+    return fail("RATE_LIMITED");
+  }
+  const result = await confirmTeamRoster({
+    teamId: parsed.data.teamId,
+    actorUserId: access.session.user!.id,
+    fingerprint: parsed.data.fingerprint,
+    reviewedIds: parsed.data.reviewedIds,
+  });
+  if (!result.ok) {
+    if (result.reason === "not_found") return fail("TEAM_NOT_FOUND");
+    if (result.reason === "not_ready") return fail("TEAM_ROSTER_NOT_READY");
+    if (result.reason === "stale") return fail("TEAM_ROSTER_STALE");
+    return fail("TEAM_ROSTER_REVIEW_INCOMPLETE");
+  }
+  if (!result.already) {
+    const trace = await userAgentAndIp();
+    await writeAuditLog({
+      actorUserId: access.session.user!.id,
+      action: "ROSTER_CONFIRMED",
+      entityType: "Team",
+      entityId: parsed.data.teamId,
+      metadata: { players: result.playerCount },
+      ...trace,
+    });
+  }
+  revalidatePath("/area");
+  revalidatePath("/squadra");
+  revalidatePath("/squadra/conferma");
+  revalidatePath("/squadra/inviti");
+  revalidatePath("/area/squadra");
+  return { ok: true as const };
 }

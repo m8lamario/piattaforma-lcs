@@ -1,3 +1,4 @@
+import type { Prisma } from "@generated/client";
 import { prisma } from "@/shared/lib/prisma";
 import { liveTeamId } from "@/features/teams/domain/mergedTeam";
 import { isMinor, needsMediaAgreement } from "@/features/players/domain/age";
@@ -14,26 +15,38 @@ import {
   type UserEmailOperation,
 } from "@/features/emails/data/userDelivery";
 import { projectSportEligibility } from "@/features/registrations/domain/eligibility";
+import { resolveParticipantFee } from "@/features/payments/domain/fees";
 import { isPaymentCovered } from "@/features/registrations/domain/requirements";
 import { staffOccupiesSlot } from "@/features/teams/domain/staff";
 import { toRosterRow, toTeammateRow, type RosterGuardianState } from "@/features/teams/domain/roster";
 
-async function resolveRosterTeamId(teamId: string) {
-  const team = await prisma.team.findUnique({
+type RosterDb = Prisma.TransactionClient | typeof prisma;
+
+async function resolveRosterTeamId(teamId: string, db: RosterDb = prisma) {
+  const team = await db.team.findUnique({
     where: { id: teamId },
     select: { id: true, mergedIntoTeamId: true },
   });
   return liveTeamId(team) ?? teamId;
 }
 
-export async function listTeamRoster(teamId: string) {
-  const liveId = await resolveRosterTeamId(teamId);
+export async function listTeamRoster(teamId: string, db: RosterDb = prisma) {
+  const liveId = await resolveRosterTeamId(teamId, db);
   const [team, registrations, memberships, partnersPublished] = await Promise.all([
-    prisma.team.findUnique({
+    db.team.findUnique({
       where: { id: liveId },
       select: {
         coachRegistrationId: true,
-        edition: { select: { paymentMode: true, startsAt: true } },
+        playerFeeCents: true,
+        staffFeeCents: true,
+        edition: {
+          select: {
+            paymentMode: true,
+            startsAt: true,
+            playerFeeAmount: true,
+            staffFeeAmount: true,
+          },
+        },
         payments: {
           where: { registrationId: null, status: "SUCCEEDED" },
           select: { id: true },
@@ -41,7 +54,7 @@ export async function listTeamRoster(teamId: string) {
         },
       },
     }),
-    prisma.registration.findMany({
+    db.registration.findMany({
       where: { teamId: liveId },
       orderBy: { createdAt: "asc" },
       select: {
@@ -100,7 +113,7 @@ export async function listTeamRoster(teamId: string) {
         },
       },
     }),
-    prisma.teamMembership.findMany({
+    db.teamMembership.findMany({
       where: { teamId: liveId },
       select: { id: true, userId: true, role: true, jerseyNumber: true, rosterRole: true },
     }),
@@ -206,6 +219,15 @@ export async function listTeamRoster(teamId: string) {
           mode: team?.edition.paymentMode ?? "PLAYER",
           playerSucceeded: registration.payments.some((payment) => payment.status === "SUCCEEDED"),
           teamSucceeded: Boolean(team?.payments.length),
+          waived:
+            resolveParticipantFee({
+              category: registration.category,
+              paymentMode: team?.edition.paymentMode ?? "PLAYER",
+              teamPlayerFeeCents: team?.playerFeeCents ?? null,
+              teamStaffFeeCents: team?.staffFeeCents ?? null,
+              editionPlayerFee: team?.edition.playerFeeAmount,
+              editionStaffFee: team?.edition.staffFeeAmount,
+            }).status === "free",
         }),
         consentDue:
           isStaff &&

@@ -44,6 +44,7 @@ Un utente può avere più ruoli (es. rappresentante che è anche giocatore). La 
 /conferma-marketing/[token]
 
 /squadra                       rosa (filtro `?stato=`), pagamento TEAM/BOTH
+/squadra/conferma              conferma rosa (rappresentante, `team:update_roster`)
 /squadra/inviti                link stabile di iscrizione
 /squadra/scuola                dati scuola, referente, squadre/competizioni
 
@@ -55,7 +56,7 @@ Un utente può avere più ruoli (es. rappresentante che è anche giocatore). La 
 /admin/documenti               coda certificati; «Inizia la revisione» apre il primo
 /admin/documenti/[id]          certificato, dati e decisione nella stessa pagina; dopo il salvataggio si apre il successivo ancora in coda
 /admin/squadre
-/admin/squadre/[id]
+/admin/squadre/[id]            stato conferma rosa, riepilogo taglie, riapertura Super Admin
 /admin/edizioni
 /admin/edizioni/[id]
 /admin/edizioni/[id]/export     CSV scuole/squadre dell’edizione (`admin:manage`)
@@ -121,8 +122,8 @@ Le liberatorie foto/video **non** sono un link minore in footer. Hanno uno step 
 Menu principale:
 
 1. **Panoramica** (`/area`) — prossimo passo, cose da fare della squadra, riepilogo rosa, link di iscrizione, eventuale iscrizione personale
-2. **Rosa** (`/squadra`) — giocatori e staff, allenatore, quota squadra. Lo stato iscrizioni non è una pagina a parte: sono le schede filtro della rosa (`/squadra?stato=open|ok|invited|inProgress|attention|withdrawn`; le cause usano lo stesso parametro: `unverified`, `guardian`, `unpaid`, `medical`)
-3. **Inviti** (`/squadra/inviti`) — link di squadra (azione principale), invito per email o CSV, inviti inviati
+2. **Rosa** (`/squadra`) — giocatori e staff, allenatore, quota squadra. Lo stato iscrizioni non è una pagina a parte: sono le schede filtro della rosa (`/squadra?stato=open|ok|invited|inProgress|attention|withdrawn`; le cause usano lo stesso parametro: `unverified`, `guardian`, `unpaid`, `medical`, `jersey`). Conferma della rosa da `/squadra/conferma` (ingresso anche dalla panoramica).
+3. **Inviti** (`/squadra/inviti`) — link di squadra (azione principale), invito per email o CSV, inviti inviati. Con rosa confermata il link resta per lo staff tecnico; non si invitano altri giocatori.
 4. **Comunicazioni** — archivio; le non lette compaiono anche in panoramica
 5. **Scuola** (`/squadra/scuola`) — istituto, referente, squadre/competizioni accessibili
 6. **Account**

@@ -95,7 +95,7 @@ export default async function TeamJoinPage({ params }: Props) {
         <section className={styles.sheet}>
           <h1>{it.inviteCreateAccount}</h1>
           <TeamBadge teamName={team.name} editionLine={editionLine} />
-          <TeamJoinForm token={token} teamName={team.name} />
+          <TeamJoinForm token={token} teamName={team.name} playerClosed={Boolean(team.rosterConfirmedAt)} />
         </section>
       </Frame>
     );
@@ -118,7 +118,7 @@ export default async function TeamJoinPage({ params }: Props) {
           <h1>{it.inviteTitle}</h1>
           <TeamBadge teamName={team.name} editionLine={editionLine} />
           <p>{it.teamJoinSession.replace("{email}", identity.subjectEmail).replace("{team}", team.name)}</p>
-          <AttachTeamForm token={token} teamName={team.name} />
+          <AttachTeamForm token={token} teamName={team.name} playerClosed={Boolean(team.rosterConfirmedAt)} />
         </section>
       </Frame>
     );

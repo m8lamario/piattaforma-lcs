@@ -245,7 +245,7 @@ export function paymentRowsForRegistration(source: RegistrationPaymentSource): P
   const rows = [...refunded];
   if (teamRow?.payment_status === "Rimborsato") rows.push(teamRow);
   if (covering) rows.push(covering);
-  else {
+  else if (source.listedFee.status !== "free") {
     rows.push({
       ...baseRow(source, source.registrationUpdatedAt),
       payment_id: pendingPaymentId(source.registrationId),

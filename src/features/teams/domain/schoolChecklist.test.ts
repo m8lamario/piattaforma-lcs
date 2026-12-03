@@ -24,6 +24,7 @@ const ready = {
   paymentMode: "PLAYER" as const,
   teamFee: { status: "not_due" as const },
   teamPaymentSucceeded: false,
+  rosterLocked: true,
 };
 
 describe("checklist scuola", () => {
@@ -56,6 +57,7 @@ describe("checklist scuola", () => {
       teamPaymentSucceeded: true,
       players: [player({ medicalOk: false })],
       ownRegistrationDue: false,
+      rosterLocked: true,
     });
     expect(result.administrativeComplete).toBe(true);
     expect(result.items.filter((item) => item.administrative && item.status !== "complete")).toEqual([]);
@@ -73,6 +75,7 @@ describe("checklist scuola", () => {
       teamPaymentSucceeded: false,
       players: [player()],
       ownRegistrationDue: false,
+      rosterLocked: true,
     });
     expect(result.items.find((item) => item.id === "teamPayment")).toMatchObject({
       status: "waiting_on_org",
@@ -216,6 +219,7 @@ describe("prossimo passo scuola", () => {
       teamPaymentSucceeded: false,
       players: [player({ personalDataComplete: false })],
       ownRegistrationDue: false,
+      rosterLocked: false,
     });
     expect(result.next?.id).toBe("personal");
     expect(
@@ -416,5 +420,54 @@ describe("isOwnRegistrationDue", () => {
 
   it("non è dovuto senza checklist", () => {
     expect(isOwnRegistrationDue({ hasActiveOwnRegistration: true, checklist: null })).toBe(false);
+  });
+});
+
+describe("conferma rosa in checklist scuola", () => {
+  it("diventa il prossimo passo quando il resto è completo e la rosa non è confermata", () => {
+    const result = projectSchoolChecklist({
+      ...ready,
+      rosterLocked: false,
+      coachMissing: false,
+      staffPresent: true,
+      canJoinStaff: false,
+      players: [player({ medicalOk: false })],
+      ownRegistrationDue: false,
+    });
+    expect(result.administrativeComplete).toBe(false);
+    expect(result.next).toMatchObject({ id: "confirm", href: "/squadra/conferma" });
+    expect(result.items.find((item) => item.id === "confirm")).toMatchObject({
+      administrative: true,
+      status: "todo",
+    });
+  });
+
+  it("non precede i buchi della rosa", () => {
+    const result = projectSchoolChecklist({
+      ...ready,
+      rosterLocked: false,
+      coachMissing: false,
+      staffPresent: true,
+      canJoinStaff: false,
+      players: [player({ personalDataComplete: false })],
+      ownRegistrationDue: false,
+    });
+    expect(result.next?.id).toBe("personal");
+    expect(result.items.find((item) => item.id === "confirm")?.status).toBe("todo");
+  });
+
+  it("resta completa se la rosa è già confermata, anche senza certificati", () => {
+    const result = projectSchoolChecklist({
+      ...ready,
+      rosterLocked: true,
+      coachMissing: false,
+      staffPresent: true,
+      canJoinStaff: false,
+      players: [player({ medicalOk: false })],
+      ownRegistrationDue: false,
+    });
+    expect(result.administrativeComplete).toBe(true);
+    expect(result.next).toBeNull();
+    expect(result.items.find((item) => item.id === "confirm")?.status).toBe("complete");
   });
 });

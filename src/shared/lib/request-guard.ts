@@ -22,6 +22,7 @@ export const RATE_LIMITS = {
   mediaVerify: { limit: 40, windowMs: 15 * 60 * 1000 },
   adminView: { limit: 30, windowMs: 60 * 60 * 1000 },
   registrationNudge: { limit: 10, windowMs: 60 * 60 * 1000 },
+  rosterConfirm: { limit: 10, windowMs: 60 * 60 * 1000 },
   mediaPartnerResend: { limit: 10, windowMs: 60 * 60 * 1000 },
   leagueActivate: { limit: 10, windowMs: 60 * 60 * 1000 },
   leagueResend: { limit: 10, windowMs: 60 * 60 * 1000 },

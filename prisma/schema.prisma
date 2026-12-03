@@ -277,6 +277,9 @@ model User {
   recordedPayments       Payment[]           @relation("PaymentRecordedBy")
   recordedBankTransfers  TeamBankTransfer[]  @relation("BankTransferRecorder")
   representativeTeams    Team[]              @relation("TeamRepresentativeUser")
+  rosterLockedTeams      Team[]              @relation("TeamRosterConfirmedBy")
+  rosterConfirmations    RosterConfirmation[] @relation("RosterConfirmationConfirmedBy")
+  rosterConfirmationsRevoked RosterConfirmation[] @relation("RosterConfirmationRevokedBy")
   emailMessagesReceived  EmailMessage[]      @relation("EmailRecipient")
   emailMessagesSent      EmailMessage[]      @relation("EmailActor")
   emailTemplateEdits     EmailTemplateOverride[] @relation("EmailTemplateEditor")
@@ -593,12 +596,15 @@ model Team {
   status               ArchiveStatus  @default(ACTIVE)
   mergedIntoTeamId     String?
   archivedAt           DateTime?
+  rosterConfirmedAt    DateTime?
+  rosterConfirmedByUserId String?
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
 
   edition              Edition                     @relation(fields: [editionId], references: [id], onDelete: Restrict)
   school               School                      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   representative       User?                       @relation("TeamRepresentativeUser", fields: [representativeUserId], references: [id])
+  rosterConfirmedBy    User?                       @relation("TeamRosterConfirmedBy", fields: [rosterConfirmedByUserId], references: [id], onDelete: SetNull)
   coachRegistration    Registration?               @relation("TeamCoach", fields: [coachRegistrationId], references: [id], onDelete: SetNull)
   memberships          TeamMembership[]
   invites              PlayerInvite[]
@@ -608,6 +614,7 @@ model Team {
   bankTransfers        TeamBankTransfer[]
   userRoles            UserRole[]
   registrationRequests SchoolRegistrationRequest[]
+  rosterConfirmations  RosterConfirmation[]
   mergedIntoTeam       Team?                       @relation("TeamMergedInto", fields: [mergedIntoTeamId], references: [id], onDelete: Restrict)
   mergedFromTeams      Team[]                      @relation("TeamMergedInto")
 
@@ -618,6 +625,7 @@ model Team {
   @@index([representativeUserId])
   @@index([status])
   @@index([mergedIntoTeamId])
+  @@index([rosterConfirmedByUserId])
 }
 
 model TeamMembership {
@@ -635,6 +643,30 @@ model TeamMembership {
 
   @@unique([teamId, userId])
   @@index([userId])
+}
+
+/// Conferma della rosa da parte del rappresentante. Snapshot solo di nome, cognome, numero e taglia.
+/// Una sola riga attiva per squadra (`revokedAt` null). Lo storico resta append-only.
+model RosterConfirmation {
+  id                String    @id @default(cuid())
+  teamId            String
+  confirmedAt       DateTime  @default(now())
+  confirmedByUserId String
+  revokedAt         DateTime?
+  revokedByUserId   String?
+  revokeReason      String?
+  snapshot          Json
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  team        Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  confirmedBy User  @relation("RosterConfirmationConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  revokedBy   User? @relation("RosterConfirmationRevokedBy", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([teamId])
+  @@index([confirmedByUserId])
+  @@index([revokedByUserId])
+  // Unique parziale in Postgres: una riga attiva per squadra (`revokedAt` IS NULL).
 }
 
 model PlayerInvite {
@@ -1076,6 +1108,7 @@ model Payment {
 // Bonifico di squadra confermato dal Super Admin. Non è una sessione Stripe.
 // amount è l'importo ricevuto. expectedAmount è il totale scoperto alla registrazione e non segue le associazioni successive.
 // Le persone coperte sono i Payment con bankTransferId. In modalità TEAM un Payment di squadra copre la rosa.
+// playerSlots/staffSlots valorizzati insieme: copertura a posti. Entrambi null: bonifico a nomi.
 model TeamBankTransfer {
   id               String   @id @default(cuid())
   editionId        String
@@ -1086,6 +1119,8 @@ model TeamBankTransfer {
   reference        String
   paidAt           DateTime
   recordedByUserId String
+  playerSlots      Int?
+  staffSlots       Int?
   createdAt        DateTime @default(now())
 
   edition    Edition   @relation(fields: [editionId], references: [id], onDelete: Restrict)

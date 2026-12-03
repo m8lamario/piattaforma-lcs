@@ -18,6 +18,7 @@ import {
   hasMinorGuardianRequirement,
 } from "@/features/players/domain/personal";
 import { isValidShirtSize } from "@/features/players/domain/shirtSize";
+import { resolveParticipantFee } from "@/features/payments/domain/fees";
 import { projectSportEligibility } from "@/features/registrations/domain/eligibility";
 import {
   DEFAULT_EDITION_REQUIREMENTS,
@@ -85,6 +86,7 @@ const playerWorkspaceSelect = {
     select: {
       id: true,
       name: true,
+      rosterConfirmedAt: true,
       playerFeeCents: true,
       staffFeeCents: true,
       teamFeeCents: true,
@@ -296,6 +298,15 @@ function toPlayerWorkspace(row: PlayerWorkspaceRow | null, partnersPublished: bo
       mode: edition.paymentMode,
       playerSucceeded: payments.some((payment) => payment.status === "SUCCEEDED"),
       teamSucceeded: Boolean(teamPayment),
+      waived:
+        resolveParticipantFee({
+          category: registration.category,
+          paymentMode: edition.paymentMode,
+          teamPlayerFeeCents: team.playerFeeCents,
+          teamStaffFeeCents: team.staffFeeCents,
+          editionPlayerFee: edition.playerFeeAmount,
+          editionStaffFee: edition.staffFeeAmount,
+        }).status === "free",
     },
   };
 
@@ -366,6 +377,7 @@ function toPlayerWorkspace(row: PlayerWorkspaceRow | null, partnersPublished: bo
       paymentMode: edition.paymentMode,
       currency: edition.currency,
       category: registration.category,
+      rosterLocked: team.rosterConfirmedAt != null && registration.category === "PLAYER",
       playerFeeAmount: edition.playerFeeAmount,
       staffFeeAmount: edition.staffFeeAmount,
       teamFeeAmount: edition.teamFeeAmount,
@@ -430,6 +442,17 @@ export async function persistRegistrationStatus(
       await notifyRegistrationApproved(current.userId, registrationId);
     } catch {
       logger.error("notification.dispatch_failed", { type: "REGISTRATION_APPROVED" });
+    }
+  }
+}
+
+export async function refreshProjectedRegistrationStatus(userIds: readonly string[]) {
+  for (const userId of userIds) {
+    try {
+      const workspace = await loadPlayerWorkspace(userId);
+      if (workspace) await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+    } catch {
+      logger.error("registration.status_refresh_failed", { userId });
     }
   }
 }

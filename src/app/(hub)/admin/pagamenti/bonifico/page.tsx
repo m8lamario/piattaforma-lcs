@@ -60,6 +60,8 @@ export default async function AdminBankTransferPage({ searchParams }: Props) {
         paymentMode={loaded?.paymentMode ?? null}
         people={loaded?.people ?? []}
         quote={loaded?.quote ?? null}
+        playerFee={loaded?.playerFee ?? null}
+        staffFee={loaded?.staffFee ?? null}
         today={new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date())}
         history={history.map((row) => ({
           id: row.id,
@@ -68,7 +70,9 @@ export default async function AdminBankTransferPage({ searchParams }: Props) {
           usedLabel:
             row.channel === "team"
               ? it.adminBankTeamCoverage
-              : `${formatEuro(row.usedCents)} ${row.currency}`,
+              : row.channel === "slots"
+                ? `${row.usedPlayerSlots}/${row.playerSlots ?? 0} ${it.categoryPlayer} · ${row.usedStaffSlots}/${row.staffSlots ?? 0} ${it.categoryStaff}`
+                : `${formatEuro(row.usedCents)} ${row.currency}`,
           residualLabel:
             row.channel === "team" ? "—" : `${formatSignedEuro(row.residualCents)} ${row.currency}`,
           reference: row.reference,

@@ -2,6 +2,7 @@ import type { Prisma } from "@generated/client";
 import { prisma } from "@/shared/lib/prisma";
 import { redactUserEmailHistory } from "@/features/emails/data/catalog";
 import type { ErrorCode } from "@/shared/errors/codes";
+import { userMessage } from "@/shared/errors";
 import {
   decideAnonymizeAccount,
   decideDeleteAccount,
@@ -15,6 +16,7 @@ import {
   type UserLifecycleStatus,
 } from "@/features/admin/domain/lifecycle";
 import { passwordResetIdentifier } from "@/features/auth/domain/reset";
+import { syncTeamBankTransferSlots } from "@/features/payments/data/bank-transfer-slots";
 
 function lifecycleOf(status: string): UserLifecycleStatus {
   if (status === "DELETED" || status === "ANONYMIZED") return status;
@@ -47,7 +49,9 @@ export async function removePlayerFromTeam(input: {
   membershipId: string;
   confirm: string;
   actorUserId: string;
-}): Promise<{ ok: true; plan: RemovePlan } | { ok: false; code: ErrorCode; error: string }> {
+}): Promise<
+  { ok: true; plan: RemovePlan; touchedUserIds: string[] } | { ok: false; code: ErrorCode; error: string }
+> {
   const membership = await getMembershipForTeam(input.membershipId, input.teamId);
   const pendingInvites = membership
     ? await prisma.playerInvite.findMany({
@@ -75,7 +79,17 @@ export async function removePlayerFromTeam(input: {
     return { ok: false, code: decision.code, error: lifecycleMessage(decision.code) };
   }
 
-  await prisma.$transaction(async (tx) => {
+  if (membership?.role !== "STAFF") {
+    const team = await prisma.team.findUnique({
+      where: { id: input.teamId },
+      select: { rosterConfirmedAt: true },
+    });
+    if (team?.rosterConfirmedAt) {
+      return { ok: false, code: "TEAM_ROSTER_LOCKED", error: userMessage("TEAM_ROSTER_LOCKED") };
+    }
+  }
+
+  const synced = await prisma.$transaction(async (tx) => {
     await tx.teamMembership.deleteMany({
       where: { id: decision.plan.deleteMembershipId, teamId: decision.plan.teamId },
     });
@@ -112,9 +126,10 @@ export async function removePlayerFromTeam(input: {
         },
       },
     });
+    return syncTeamBankTransferSlots(tx, decision.plan.teamId);
   });
 
-  return { ok: true, plan: decision.plan };
+  return { ok: true, plan: decision.plan, touchedUserIds: synced.touchedUserIds };
 }
 
 export async function loadAccountInput(userId: string, actorUserId: string, confirm: string): Promise<AccountInput> {

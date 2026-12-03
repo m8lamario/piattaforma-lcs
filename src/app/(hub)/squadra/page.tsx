@@ -28,6 +28,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { Panel } from "@/shared/ui/Panel";
 import { StatusChip } from "@/shared/ui/StatusChip";
 import { it } from "@/shared/i18n/it";
+import fields from "@/shared/ui/form.module.css";
 import styles from "./page.module.css";
 
 type Props = { searchParams: Promise<{ stato?: string }> };
@@ -95,7 +96,16 @@ export default async function TeamPage({ searchParams }: Props) {
           <div className={styles.headerActions}>
             <WindowChip edition={editionWindow} />
             <TeamSwitcher teams={teams} selectedId={teamId} />
-            {windowOpen ? (
+            {team.rosterConfirmedAt ? (
+              <ButtonLink href="/squadra/conferma" variant="secondary" icon="fileCheck">
+                {it.rosterConfirmLockedCta}
+              </ButtonLink>
+            ) : (
+              <ButtonLink href="/squadra/conferma" icon="fileCheck">
+                {it.rosterConfirmOpenCta}
+              </ButtonLink>
+            )}
+            {windowOpen && !team.rosterConfirmedAt ? (
               <ButtonLink href="/squadra/inviti" icon="invite">
                 {it.rosterInviteCta}
               </ButtonLink>
@@ -104,6 +114,11 @@ export default async function TeamPage({ searchParams }: Props) {
         }
       />
       {windowOpen ? null : <WindowNotice edition={editionWindow} />}
+      {team.rosterConfirmedAt ? (
+        <p className={`${fields.banner} ${fields.bannerOk}`} role="status">
+          {it.rosterConfirmLockedHelp}
+        </p>
+      ) : null}
 
       <div className={styles.teamGrid}>
         <div className={styles.rosterSection}>
@@ -118,6 +133,7 @@ export default async function TeamPage({ searchParams }: Props) {
             <TeamRoster
               teamId={teamId}
               rows={visible}
+              canEditRoster={!team.rosterConfirmedAt}
               emptyLabel={filter ? it.rosterFilterEmpty : undefined}
               emptyHref={filter ? "/squadra" : undefined}
             />

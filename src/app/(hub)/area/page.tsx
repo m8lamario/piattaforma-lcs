@@ -130,6 +130,7 @@ export default async function AreaPage() {
             hasActiveOwnRegistration: Boolean(activeOwn),
             checklist: ownRegistration?.checklist,
           }),
+          rosterLocked: Boolean(team.rosterConfirmedAt),
         });
         return (
           <>
@@ -159,6 +160,28 @@ export default async function AreaPage() {
               }
               canChooseRole={canChooseRole}
               activeCategory={activeOwn?.category ?? null}
+              rosterLocked={Boolean(team.rosterConfirmedAt)}
+              rosterConfirmedLabel={
+                team.rosterConfirmedAt
+                  ? (team.rosterConfirmedBy?.name?.trim()
+                      ? it.rosterConfirmLockedBanner
+                          .replace(
+                            "{date}",
+                            team.rosterConfirmedAt.toLocaleString("it-IT", {
+                              dateStyle: "long",
+                              timeStyle: "short",
+                            }),
+                          )
+                          .replace("{name}", team.rosterConfirmedBy.name.trim())
+                      : it.rosterConfirmLockedBannerAnon.replace(
+                          "{date}",
+                          team.rosterConfirmedAt.toLocaleString("it-IT", {
+                            dateStyle: "long",
+                            timeStyle: "short",
+                          }),
+                        ))
+                  : null
+              }
               schoolChecklist={schoolChecklist}
             />
           </>
@@ -240,6 +263,7 @@ export default async function AreaPage() {
           guardianNotices={guardianEmails?.notices ?? []}
           publication={workspace.publication}
           guardianResend={guardianResend}
+          rosterLocked={workspace.registration.rosterLocked}
         />
       </>
     );

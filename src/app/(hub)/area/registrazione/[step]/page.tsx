@@ -120,7 +120,9 @@ export default async function WizardStepPage({ params }: Props) {
   let body;
   switch (raw) {
     case "dati":
-      body = (
+      body = workspace.registration.rosterLocked ? (
+        <p className={`${fields.banner} ${fields.bannerInfo}`}>{it.rosterLockedNotice}</p>
+      ) : (
         <PersonalDataForm
           email={workspace.user.email}
           defaults={workspace.profile}
@@ -131,7 +133,9 @@ export default async function WizardStepPage({ params }: Props) {
       );
       break;
     case "tutore":
-      body = (
+      body = workspace.registration.rosterLocked ? (
+        <p className={`${fields.banner} ${fields.bannerInfo}`}>{it.rosterLockedNotice}</p>
+      ) : (
         <>
           <GuardianForm
             defaults={{
@@ -297,6 +301,7 @@ export default async function WizardStepPage({ params }: Props) {
       body = (
         <PlayerPaymentForm
           covered={isPaymentCovered(workspace.evidence.payment)}
+          waived={presented.status === "free"}
           teamOnly={presented.status === "not_due"}
           amountLabel={presented.status === "ready" ? formatEuro(presented.cents) : null}
           missing={presented.status === "missing"}

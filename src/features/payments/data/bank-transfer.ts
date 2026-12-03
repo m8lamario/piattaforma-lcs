@@ -9,6 +9,8 @@ import {
   type BankTransferCategory,
   type BankTransferQuote,
 } from "@/features/payments/domain/bank-transfer";
+import { quoteBankTransferSlots } from "@/features/payments/domain/bank-transfer-slots";
+import { syncTeamBankTransferSlots } from "@/features/payments/data/bank-transfer-slots";
 import {
   centsToDecimalString,
   decimalToCents,
@@ -168,6 +170,27 @@ function memberPayments(input: {
   });
 }
 
+function feesFromTeam(team: LoadedTeam) {
+  return {
+    playerFee: resolveParticipantFee({
+      category: "PLAYER",
+      paymentMode: team.edition.paymentMode,
+      teamPlayerFeeCents: team.playerFeeCents,
+      teamStaffFeeCents: team.staffFeeCents,
+      editionPlayerFee: team.edition.playerFeeAmount,
+      editionStaffFee: team.edition.staffFeeAmount,
+    }),
+    staffFee: resolveParticipantFee({
+      category: "STAFF",
+      paymentMode: team.edition.paymentMode,
+      teamPlayerFeeCents: team.playerFeeCents,
+      teamStaffFeeCents: team.staffFeeCents,
+      editionPlayerFee: team.edition.playerFeeAmount,
+      editionStaffFee: team.edition.staffFeeAmount,
+    }),
+  };
+}
+
 export async function loadBankTransferQuote(editionId: string, teamId: string) {
   const team = await loadTeam(prisma, teamId);
   if (!team || team.editionId !== editionId) return null;
@@ -180,6 +203,7 @@ export async function loadBankTransferQuote(editionId: string, teamId: string) {
     paymentMode: team.edition.paymentMode,
     quote: quoteFromTeam(team),
     people: peopleFromTeam(team, null),
+    ...feesFromTeam(team),
   };
 }
 
@@ -210,11 +234,13 @@ export async function listEditionBankTransfers(editionId: string) {
       reference: true,
       paidAt: true,
       team: { select: { name: true } },
+      playerSlots: true,
+      staffSlots: true,
       edition: { select: { paymentMode: true } },
       recordedBy: { select: { name: true, email: true } },
       payments: {
         where: { status: "SUCCEEDED" },
-        select: { amount: true, registrationId: true },
+        select: { amount: true, registrationId: true, registration: { select: { category: true } } },
       },
     },
   });
@@ -222,7 +248,13 @@ export async function listEditionBankTransfers(editionId: string) {
   return rows.map((row) => {
     const receivedCents = decimalToCents(row.amount) ?? 0;
     const teamPayment = row.payments.find((payment) => payment.registrationId == null);
-    const channel = row.edition.paymentMode === "TEAM" || teamPayment ? ("team" as const) : ("members" as const);
+    const hasSlots = row.playerSlots != null && row.staffSlots != null;
+    const channel =
+      row.edition.paymentMode === "TEAM" || teamPayment
+        ? ("team" as const)
+        : hasSlots
+          ? ("slots" as const)
+          : ("members" as const);
     const usedCents =
       channel === "team"
         ? teamPayment
@@ -243,6 +275,10 @@ export async function listEditionBankTransfers(editionId: string) {
       receivedCents,
       usedCents,
       residualCents: receivedCents - usedCents,
+      playerSlots: row.playerSlots,
+      staffSlots: row.staffSlots,
+      usedPlayerSlots: row.payments.filter((payment) => payment.registration?.category === "PLAYER").length,
+      usedStaffSlots: row.payments.filter((payment) => payment.registration?.category === "STAFF").length,
     };
   });
 }
@@ -259,10 +295,12 @@ export async function loadBankTransferDetail(transferId: string) {
       currency: true,
       reference: true,
       paidAt: true,
+      playerSlots: true,
+      staffSlots: true,
       recordedBy: { select: { name: true, email: true } },
       payments: {
         where: { status: "SUCCEEDED" },
-        select: { registrationId: true, amount: true },
+        select: { registrationId: true, amount: true, registration: { select: { category: true } } },
       },
     },
   });
@@ -272,7 +310,9 @@ export async function loadBankTransferDetail(transferId: string) {
   const people = peopleFromTeam(team, transfer.id);
   const receivedCents = decimalToCents(transfer.amount) ?? 0;
   const teamPayment = transfer.payments.find((payment) => payment.registrationId == null);
-  const channel = team.edition.paymentMode === "TEAM" || teamPayment ? "team" : "members";
+  const hasSlots = transfer.playerSlots != null && transfer.staffSlots != null;
+  const channel =
+    team.edition.paymentMode === "TEAM" || teamPayment ? "team" : hasSlots ? "slots" : "members";
   const usedCents =
     channel === "team"
       ? teamPayment
@@ -295,6 +335,10 @@ export async function loadBankTransferDetail(transferId: string) {
     expectedCents: decimalToCents(transfer.expectedAmount) ?? 0,
     usedCents,
     residualCents: receivedCents - usedCents,
+    playerSlots: transfer.playerSlots,
+    staffSlots: transfer.staffSlots,
+    usedPlayerSlots: transfer.payments.filter((payment) => payment.registration?.category === "PLAYER").length,
+    usedStaffSlots: transfer.payments.filter((payment) => payment.registration?.category === "STAFF").length,
     people,
   };
 }
@@ -307,6 +351,8 @@ export async function recordTeamBankTransfer(input: {
   paidAt: Date;
   recordedByUserId: string;
   registrationIds: string[];
+  playerSlots?: number | null;
+  staffSlots?: number | null;
 }) {
   try {
     return await prisma.$transaction(async (tx) => {
@@ -356,6 +402,46 @@ export async function recordTeamBankTransfer(input: {
           coveredUserIds,
           paymentCount: 1,
           coverage: "team" as const,
+        };
+      }
+
+      if (input.playerSlots != null && input.staffSlots != null) {
+        const fees = feesFromTeam(team);
+        const quoted = quoteBankTransferSlots({
+          playerSlots: input.playerSlots,
+          staffSlots: input.staffSlots,
+          playerFee: fees.playerFee,
+          staffFee: fees.staffFee,
+        });
+        if (quoted.status === "staff_free") return { ok: false as const, reason: "staff_free" as const };
+        if (quoted.status === "invalid") return { ok: false as const, reason: "invalid_slots" as const };
+        if (quoted.status === "fee_missing") return { ok: false as const, reason: "fee_missing" as const };
+        if (input.receivedCents !== quoted.expectedCents) {
+          return { ok: false as const, reason: "slot_mismatch" as const };
+        }
+        const transfer = await tx.teamBankTransfer.create({
+          data: {
+            editionId: input.editionId,
+            teamId: input.teamId,
+            amount: new Prisma.Decimal(centsToDecimalString(input.receivedCents)),
+            expectedAmount: new Prisma.Decimal(centsToDecimalString(quoted.expectedCents)),
+            currency: team.edition.currency,
+            reference: input.reference,
+            paidAt: input.paidAt,
+            recordedByUserId: input.recordedByUserId,
+            playerSlots: input.playerSlots,
+            staffSlots: input.staffSlots,
+          },
+        });
+        const synced = await syncTeamBankTransferSlots(tx, input.teamId);
+        return {
+          ok: true as const,
+          transferId: transfer.id,
+          expectedCents: quoted.expectedCents,
+          receivedCents: input.receivedCents,
+          coveredUserIds: synced.touchedUserIds,
+          paymentCount: synced.touchedUserIds.length,
+          coverage: "slots" as const,
         };
       }
 
@@ -437,6 +523,8 @@ export async function updateTeamBankTransferPeople(input: {
           amount: true,
           currency: true,
           paidAt: true,
+          playerSlots: true,
+          staffSlots: true,
           payments: { where: { status: "SUCCEEDED" }, select: { registrationId: true } },
         },
       });
@@ -449,6 +537,9 @@ export async function updateTeamBankTransferPeople(input: {
       const teamChannel =
         team.edition.paymentMode === "TEAM" || transfer.payments.some((payment) => payment.registrationId == null);
       if (teamChannel) return { ok: false as const, reason: "team_channel" as const };
+      if (transfer.playerSlots != null || transfer.staffSlots != null) {
+        return { ok: false as const, reason: "slot_channel" as const };
+      }
 
       const people = peopleFromTeam(team, transfer.id);
       const receivedCents = decimalToCents(transfer.amount);

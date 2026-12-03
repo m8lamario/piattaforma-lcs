@@ -5,6 +5,7 @@ import { saveEditionDefaultFeesAction, saveTeamFeesAction } from "@/features/adm
 import {
   formatEuro,
   parseEuroToCents,
+  parseStaffFeeCents,
   teamFeeIsCustom,
 } from "@/features/payments/domain/fees";
 import { ActionError } from "@/shared/ui/ActionError";
@@ -40,6 +41,12 @@ type Draft = { player: string; staff: string; team: string };
 function optionalCents(raw: string) {
   if (!raw.trim()) return { ok: true as const, cents: null };
   const parsed = parseEuroToCents(raw);
+  return parsed.ok ? { ok: true as const, cents: parsed.cents } : { ok: false as const };
+}
+
+function optionalStaffCents(raw: string) {
+  if (!raw.trim()) return { ok: true as const, cents: null };
+  const parsed = parseStaffFeeCents(raw);
   return parsed.ok ? { ok: true as const, cents: parsed.cents } : { ok: false as const };
 }
 
@@ -94,10 +101,15 @@ export function TeamFeesManager({ editionId, currency, defaults, teams }: Props)
 
   function reviewEdition() {
     const player = optionalCents(editionDraft.player);
-    const staff = parseEuroToCents(editionDraft.staff);
+    const staff = parseStaffFeeCents(editionDraft.staff);
     const team = optionalCents(editionDraft.team);
-    if (!player.ok || !staff.ok || !team.ok) {
+    if (!player.ok || !team.ok) {
       setLocalError(it.adminFeesInvalid);
+      setEditionConfirm(null);
+      return;
+    }
+    if (!staff.ok) {
+      setLocalError(it.adminStaffFeeInvalid);
       setEditionConfirm(null);
       return;
     }
@@ -119,10 +131,15 @@ export function TeamFeesManager({ editionId, currency, defaults, teams }: Props)
   function reviewTeam() {
     if (!editing) return;
     const player = optionalCents(teamDraft.player);
-    const staff = optionalCents(teamDraft.staff);
+    const staff = optionalStaffCents(teamDraft.staff);
     const team = optionalCents(teamDraft.team);
-    if (!player.ok || !staff.ok || !team.ok) {
+    if (!player.ok || !team.ok) {
       setLocalError(it.adminFeesInvalid);
+      setTeamConfirm(null);
+      return;
+    }
+    if (!staff.ok) {
+      setLocalError(it.adminStaffFeeInvalid);
       setTeamConfirm(null);
       return;
     }
@@ -197,6 +214,7 @@ export function TeamFeesManager({ editionId, currency, defaults, teams }: Props)
                 id="edition-staff"
                 label={it.adminStaffFee}
                 value={editionDraft.staff}
+                hint={it.adminStaffFeeZeroHelp}
                 onChange={(staff) => setEditionDraft({ ...editionDraft, staff })}
               />
               <FeeField
@@ -332,6 +350,7 @@ export function TeamFeesManager({ editionId, currency, defaults, teams }: Props)
                   id="team-staff"
                   label={it.adminStaffFee}
                   value={teamDraft.staff}
+                  hint={it.adminStaffFeeZeroHelp}
                   onChange={(staff) => setTeamDraft({ ...teamDraft, staff })}
                 />
                 <FeeField
@@ -358,11 +377,13 @@ function FeeField({
   id,
   label,
   value,
+  hint,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
+  hint?: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -377,6 +398,7 @@ function FeeField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+      {hint ? <p className={fields.help}>{hint}</p> : null}
     </div>
   );
 }

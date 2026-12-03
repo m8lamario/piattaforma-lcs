@@ -45,6 +45,7 @@ const NEXT_COPY: Record<SchoolNextAction["id"], (action: SchoolNextAction) => st
   media: (action) => it.repNextMedia.replace("{players}", playersLabel(action.count)),
   playerPayment: (action) => it.repNextPlayerPayment.replace("{players}", playersLabel(action.count)),
   own: () => it.repNextOwn,
+  confirm: () => it.repNextConfirm,
   medical: () => it.schoolChecklistMedical,
 };
 
@@ -53,6 +54,7 @@ const PLAYER_STEPS = new Set<SchoolNextAction["id"]>(["personal", "guardian", "p
 function nextCta(id: SchoolNextAction["id"]) {
   if (id === "staff") return it.repNextCtaRole;
   if (id === "inviteStaff") return it.repNextCtaInvite;
+  if (id === "confirm") return it.repNextCtaConfirm;
   if (PLAYER_STEPS.has(id)) return it.repNextCtaPlayers;
   return it.repNextCta;
 }
@@ -69,6 +71,7 @@ const CAUSES: { filter: keyof RosterCauseCounts; label: string }[] = [
   { filter: "guardian", label: it.rosterFilterGuardian },
   { filter: "unpaid", label: it.rosterFilterUnpaid },
   { filter: "medical", label: it.rosterFilterMedical },
+  { filter: "jersey", label: it.rosterFilterJersey },
 ];
 
 type TeamOption = { id: string; name: string; edition: { name: string; competition: { name: string } } };
@@ -95,6 +98,8 @@ type Props = {
   coachName: string | null;
   canChooseRole: boolean;
   activeCategory: "PLAYER" | "STAFF" | null;
+  rosterLocked: boolean;
+  rosterConfirmedLabel?: string | null;
   schoolChecklist: { items: SchoolChecklistItem[]; administrativeComplete: boolean; next: SchoolNextAction | null };
 };
 
@@ -168,6 +173,8 @@ export function RepresentativeDashboard({
   coachName,
   canChooseRole,
   activeCategory,
+  rosterLocked,
+  rosterConfirmedLabel,
   schoolChecklist,
 }: Props) {
   const distinctTeam = teamName.trim().toLowerCase() !== schoolName.trim().toLowerCase();
@@ -190,6 +197,11 @@ export function RepresentativeDashboard({
       />
       {windowOpen ? null : <WindowNotice edition={editionWindow} />}
 
+      {rosterLocked && rosterConfirmedLabel ? (
+        <p className={`${fields.banner} ${fields.bannerOk}`} role="status">
+          {rosterConfirmedLabel} {it.rosterConfirmLockedHelp}
+        </p>
+      ) : null}
       <NextStep {...schoolChecklist} />
       {otherParentPending > 0 ? (
         <p className={`${fields.banner} ${fields.bannerWarn}`} role="status">
@@ -210,7 +222,7 @@ export function RepresentativeDashboard({
 
           {canChooseRole ? (
             <Panel id="ruolo" className={styles.anchor} icon="user">
-              <RepresentativeRoleForm teamId={teamId} />
+              <RepresentativeRoleForm teamId={teamId} rosterLocked={rosterLocked} />
             </Panel>
           ) : (
             <Panel
@@ -227,7 +239,12 @@ export function RepresentativeDashboard({
               icon="user"
             >
               {activeCategory && own ? (
-                <RepresentativeRegistration teamId={teamId} category={activeCategory} own={own} />
+                <RepresentativeRegistration
+                  teamId={teamId}
+                  category={activeCategory}
+                  own={own}
+                  rosterLocked={rosterLocked}
+                />
               ) : null}
             </Panel>
           )}

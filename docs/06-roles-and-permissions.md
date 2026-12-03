@@ -29,9 +29,11 @@ Lo scope dell’organizer è la competition intera, non una singola edition. `au
 | Vedere roster propria squadra (minimo) | sì | sì | sì | no | sì |
 | Invitare giocatori | no | sì (proprio team) | sì | no | sì |
 | Vedere stato certificato del roster | no (né dei compagni) | **stato** | **stato** | sì | sì |
-| Aggiornare maglia/ruolo rosa | no | sì (proprio team) | sì | no | sì |
-| Ritirare iscrizione | la propria | no | sì | no | sì |
-| Rimuovere giocatore dalla rosa | no | sì (proprio team, solo PLAYER) | sì | no | sì |
+| Aggiornare maglia/ruolo rosa | no | sì (proprio team, finché la rosa non è confermata) | sì (finché aperta) | no | sì (finché aperta) |
+| Confermare la rosa | no | sì (proprio team, `team:update_roster`) | no | no | no (non sostituisce il referente) |
+| Riaprire la rosa confermata | no | no | no | no | sì, motivo obbligatorio |
+| Ritirare iscrizione | la propria (giocatore: no se rosa confermata) | no | sì (staff; giocatore no se rosa confermata) | no | sì (stesso vincolo) |
+| Rimuovere giocatore dalla rosa | no | sì (proprio team, solo PLAYER, finché aperta) | sì (finché aperta) | no | sì (finché aperta) |
 | Chiudere account (`user:delete`) | no | no | no | no | sì (policy piattaforma) |
 | Anonimizzare account (`user:anonymize`) | no | no | no | no | sì |
 | Cancellare audit log | no | no | no | no | no (retention futura, non UI) |
@@ -126,7 +128,7 @@ Nessun bypass `if (role === SUPER_ADMIN) return true` sparso nelle pagine: il su
 - `document:read_file` e `document:review` per il titolare (proprio file), `MEDICAL_REVIEWER` e Super Admin. Org Admin e rappresentante: solo `document:read_status`. `document:upload_for_player` solo Super Admin.
 - L’agente MCP non è un ruolo `UserRole`. Autenticazione Bearer di sistema (`actorKind SYSTEM`, `actorRole MCP_REVIEW`). Può elencare e leggere i file ancora in coda AI, approvare (con data visita e, se agonistico, scadenza scritta) o segnalare. Non rifiuta. Con `MCP_OPS_ENABLED` legge scuole (senza PII sensibile) e pagamenti (email/CF/fatturazione per il foglio), cerca iscritti (`find_player`), prepara email (fino a 2000 destinatari, `all_players` / referenti senza ids, prova con `test_recipient_player_id`), proposte anagrafiche, unione scuole duplicate (`prepare_school_merge` / `execute_school_merge`) e aggiunta referente (`add_school_referent`). Invio, applicazione e unione: confirmation_code o sessione `platform:admin` in `/admin/assistente`. Dopo un’unione i referenti delle due scuole hanno gli stessi permessi sulla squadra tenuta. L’annullamento di un’approvazione AI richiede `document:review`.
 - `email:read` e `email:send` allo staff (Org Admin / Super Admin). Rep, giocatore, organizer e revisore certificati no.
-- `team:remove_player` scoped a `teamId`: il rappresentante non tocca altre squadre né account altrui.
+- `team:remove_player` scoped a `teamId`: il rappresentante non tocca altre squadre né account altrui. Con `Team.rosterConfirmedAt` valorizzato il server rifiuta anagrafica e taglia del giocatore, contatti genitore collegati, numero/ruolo in rosa, ritiro/rimozione giocatore e nuove iscrizioni/inviti giocatore (`TEAM_ROSTER_LOCKED`). Restano aperti certificato (upload, sostituzione, `document:upload_for_player`), staff, allenatore, consensi facoltativi e quota di squadra. Riapertura solo `platform:admin`.
 - `audit:delete` è sempre deny, Super Admin compreso: i log non si cancellano da prodotto.
 - `user:view_as` solo Super Admin. Apre l’interfaccia dell’account scelto senza sostituire la sessione Auth.js e senza usare la password dell’utente. Ogni scrittura Prisma è rifiutata. Il file medico resta su `document:read_file` dell’amministratore, non del soggetto visualizzato. Org Admin e revisore non ricevono il permesso.
 - `league:read` solo se `resource.editionId` arriva dal record caricato e coincide con `LeagueSupervisor.editionId` dell’account ACTIVE e attivato. Senza quell’id l’accesso è negato. Non riceve `admin:manage`, `registration:read`, `document:read_status`, `document:read_file` né azioni di scrittura. Fuori dalla propria edizione: 404 uniforme.

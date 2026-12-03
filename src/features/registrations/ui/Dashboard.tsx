@@ -90,6 +90,7 @@ type Props = {
   guardianNotices?: GuardianEmailNotice[];
   publication?: PublicationFlags | null;
   guardianResend?: GuardianResendTarget | null;
+  rosterLocked?: boolean;
 };
 
 export function RegistrationDashboard({
@@ -112,6 +113,7 @@ export function RegistrationDashboard({
   guardianNotices = [],
   publication = null,
   guardianResend = null,
+  rosterLocked = false,
 }: Props) {
   const hero = nextHero(checklist);
   const hrefStep = hero.code === "DONE" ? "riepilogo" : (REQUIREMENT_STEP[hero.code] ?? "dati");
@@ -142,7 +144,7 @@ export function RegistrationDashboard({
         ? it.heroRemoved
         : checklistDoneButNotEligible
           ? (notice ?? it.heroMedical)
-          : shirtSizeDue
+          : shirtSizeDue && !rosterLocked
             ? it.heroShirtSize
             : status === "APPROVED" && sportEligible
               ? it.heroApproved
@@ -151,7 +153,8 @@ export function RegistrationDashboard({
                 : heroText(hero, medicalStatus, { authorization: guardianAuthorization, notices: bounceNotices });
   const continueHref = guardianMailProblem
     ? "/area/registrazione/tutore"
-    : checklistDoneButNotEligible
+    : checklistDoneButNotEligible ||
+        (rosterLocked && (hrefStep === "dati" || hrefStep === "tutore"))
       ? "/area/registrazione/certificato"
       : `/area/registrazione/${hrefStep}`;
   const heroKicker = blocked
@@ -187,6 +190,11 @@ export function RegistrationDashboard({
       />
 
       {isRegistrationWindowOpen(editionWindow) ? null : <WindowNotice edition={editionWindow} />}
+      {rosterLocked ? (
+        <p className={`${fields.banner} ${fields.bannerInfo}`} role="status">
+          {it.rosterLockedNotice}
+        </p>
+      ) : null}
 
       {blocked ? <IdentityConflictPanel registrationId={registrationId} /> : null}
       {notice && notice !== heroCopy ? (
@@ -198,7 +206,7 @@ export function RegistrationDashboard({
         kicker={heroKicker}
         icon={approved ? "check" : blocked || playBlocked ? "alert" : hero.code === "DONE" ? "clock" : "zap"}
         tone={
-          blocked || shirtSizeDue || playBlocked || guardianMailProblem
+          blocked || (shirtSizeDue && !rosterLocked) || playBlocked || guardianMailProblem
             ? "warning"
             : approved
               ? "done"

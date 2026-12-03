@@ -105,12 +105,14 @@ export function leaguePaymentStatus(input: {
   paymentMode: "PLAYER" | "TEAM" | "BOTH";
   playerSucceeded: boolean;
   teamSucceeded: boolean;
+  waived?: boolean;
 }): LeaguePaymentStatus {
   if (
     isPaymentCovered({
       mode: input.paymentMode,
       playerSucceeded: input.playerSucceeded,
       teamSucceeded: input.teamSucceeded,
+      waived: input.waived,
     })
   ) {
     return "paid";

@@ -54,6 +54,14 @@ describe("league status", () => {
     expect(
       leaguePaymentStatus({ paymentMode: "BOTH", playerSucceeded: false, teamSucceeded: false }),
     ).toBe("pending");
+    expect(
+      leaguePaymentStatus({
+        paymentMode: "PLAYER",
+        playerSucceeded: false,
+        teamSucceeded: false,
+        waived: true,
+      }),
+    ).toBe("paid");
   });
 
   it("usa reviewedAt solo se l'iscrizione è approvata", () => {

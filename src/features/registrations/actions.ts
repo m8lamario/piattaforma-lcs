@@ -11,6 +11,9 @@ import { Prisma } from "@generated/client";
 import { clearIdentityConflict } from "@/features/players/domain/identity";
 import { createNotification } from "@/features/notifications/data/notifications";
 import { fail, type ActionFailure } from "@/shared/errors";
+import { syncTeamBankTransferSlots } from "@/features/payments/data/bank-transfer-slots";
+import { refreshProjectedRegistrationStatus } from "@/features/registrations/data/workspace";
+import { teamHasRosterLock } from "@/features/teams/data/rosterConfirmation";
 import { viewWriteDenial } from "@/shared/lib/readOnlyGuard";
 import { purgeDocumentBlob } from "@/features/documents/data/retention";
 
@@ -40,19 +43,26 @@ export async function withdrawRegistrationAction(
   if (!owner.allow && !staff) return fail("FORBIDDEN_RESOURCE");
   if (registration.status === "WITHDRAWN") return fail("REGISTRATION_WITHDRAWN");
   if (registration.status === "REMOVED") return fail("LIFECYCLE_REGISTRATION_REMOVED");
+  if (registration.category === "PLAYER" && (await teamHasRosterLock(registration.teamId))) {
+    return fail("TEAM_ROSTER_LOCKED");
+  }
 
-  await prisma.$transaction([
-    prisma.registration.update({
+  const synced = await prisma.$transaction(async (tx) => {
+    await tx.registration.update({
       where: { id: registration.id },
       data: { status: "WITHDRAWN" },
-    }),
-    prisma.playerProfile.update({
+    });
+    await tx.playerProfile.update({
       where: { id: registration.playerProfileId },
       data: {
         metadata: clearIdentityConflict(registration.playerProfile.metadata) as Prisma.InputJsonValue,
       },
-    }),
-  ]);
+    });
+    return syncTeamBankTransferSlots(tx, registration.teamId);
+  });
+  await refreshProjectedRegistrationStatus(
+    synced.touchedUserIds.filter((userId) => userId !== registration.playerProfile.userId),
+  );
   const medicalFiles = await prisma.document.findMany({
     where: { registrationId: registration.id, blobPurgedAt: null },
     select: { id: true },

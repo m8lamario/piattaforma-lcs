@@ -24,7 +24,7 @@ export function feeCheckoutBlocker(input: {
   fee: FeeResolution;
   channel: "player" | "team";
 }): ErrorCode | null {
-  if (input.covered) return "PAYMENT_ALREADY_COMPLETED";
+  if (input.covered || input.fee.status === "free") return "PAYMENT_ALREADY_COMPLETED";
   if (input.fee.status === "not_due") {
     return input.channel === "player" ? "PAYMENT_TEAM_PAYS" : "PAYMENT_PLAYER_PAYS";
   }

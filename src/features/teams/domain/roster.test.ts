@@ -151,7 +151,7 @@ describe("team roster projection", () => {
           sportEligible: false,
         }),
       ]),
-    ).toEqual({ unverified: 1, guardian: 0, unpaid: 1, medical: 1 });
+    ).toEqual({ unverified: 1, guardian: 0, unpaid: 1, medical: 1, jersey: 1 });
     expect(
       filterRoster(
         [
@@ -253,5 +253,48 @@ describe("team roster projection", () => {
     expect(Object.keys(view)).not.toContain("medicalStatus");
     expect(Object.keys(view)).not.toContain("fiscalCode");
     expect(Object.keys(view)).not.toContain("email");
+  });
+
+  it("filtra i numeri maglia mancanti o duplicati", () => {
+    const rows = [
+      toRosterRow({
+        registrationId: "ok",
+        firstName: "A",
+        lastName: "A",
+        registrationStatus: "APPROVED",
+        jerseyNumber: "1",
+      }),
+      toRosterRow({
+        registrationId: "missing",
+        firstName: "B",
+        lastName: "B",
+        registrationStatus: "IN_PROGRESS",
+        jerseyNumber: null,
+      }),
+      toRosterRow({
+        registrationId: "dup-a",
+        firstName: "C",
+        lastName: "C",
+        registrationStatus: "APPROVED",
+        jerseyNumber: "7",
+      }),
+      toRosterRow({
+        registrationId: "dup-b",
+        firstName: "D",
+        lastName: "D",
+        registrationStatus: "APPROVED",
+        jerseyNumber: "7",
+      }),
+      toRosterRow({
+        registrationId: "staff",
+        category: "STAFF",
+        firstName: "E",
+        lastName: "E",
+        registrationStatus: "APPROVED",
+        jerseyNumber: null,
+      }),
+    ];
+    expect(filterRoster(rows, "jersey").map((row) => row.registrationId)).toEqual(["missing", "dup-a", "dup-b"]);
+    expect(summarizeRosterCauses(rows).jersey).toBe(3);
   });
 });

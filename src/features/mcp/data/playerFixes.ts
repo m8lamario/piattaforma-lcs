@@ -11,6 +11,7 @@ import {
 import { canRevertPlayerFix, displayName, normalizePlayerFixFields, playerFixFieldError } from "@/features/mcp/ops/playerFix";
 import { prisma } from "@/shared/lib/prisma";
 import { writeAuditLog } from "@/shared/lib/audit";
+import { playerProfileHasRosterLock } from "@/features/teams/data/rosterConfirmation";
 
 export async function proposePlayerFix(input: {
   playerId: string;
@@ -27,6 +28,9 @@ export async function proposePlayerFix(input: {
     select: { id: true, firstName: true, lastName: true, userId: true },
   });
   if (!profile) return { ok: false as const, reason: "not_found" as const };
+  if (await playerProfileHasRosterLock(profile.id)) {
+    return { ok: false as const, reason: "roster_locked" as const };
+  }
   const normalized = normalizePlayerFixFields({
     currentFirst: profile.firstName,
     currentLast: profile.lastName,
@@ -114,6 +118,9 @@ export async function applyPlayerFix(input: {
     });
   }
   if (judgement !== "ok") return { ok: false as const, reason: judgement };
+  if (await playerProfileHasRosterLock(proposal.playerProfileId)) {
+    return { ok: false as const, reason: "roster_locked" as const };
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.playerProfile.update({
@@ -179,6 +186,9 @@ export async function revertPlayerFix(input: {
     })
   ) {
     return { ok: false as const, reason: "conflict" as const };
+  }
+  if (await playerProfileHasRosterLock(proposal.playerProfileId)) {
+    return { ok: false as const, reason: "roster_locked" as const };
   }
   await prisma.$transaction(async (tx) => {
     await tx.playerProfile.update({

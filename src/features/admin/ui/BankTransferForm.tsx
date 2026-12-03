@@ -12,7 +12,14 @@ import {
   type BankAllocationPerson,
   type BankTransferQuote,
 } from "@/features/payments/domain/bank-transfer";
-import { formatEuro, formatSignedEuro, parseEuroToCents, type PaymentMode } from "@/features/payments/domain/fees";
+import { parseSlotCount, quoteBankTransferSlots } from "@/features/payments/domain/bank-transfer-slots";
+import {
+  formatEuro,
+  formatSignedEuro,
+  parseEuroToCents,
+  type FeeResolution,
+  type PaymentMode,
+} from "@/features/payments/domain/fees";
 import { ActionError } from "@/shared/ui/ActionError";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { PendingSubmitButton } from "@/shared/ui/PendingSubmitButton";
@@ -42,6 +49,8 @@ type Props = {
   paymentMode: PaymentMode | null;
   people: BankAllocationPerson[];
   quote: BankTransferQuote | null;
+  playerFee: FeeResolution | null;
+  staffFee: FeeResolution | null;
   history: HistoryRow[];
   today: string;
 };
@@ -59,6 +68,8 @@ export function BankTransferForm({
   paymentMode,
   people,
   quote,
+  playerFee,
+  staffFee,
   history,
   today,
 }: Props) {
@@ -68,6 +79,9 @@ export function BankTransferForm({
   const [paidOn, setPaidOn] = useState(today);
   const [reference, setReference] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [coverage, setCoverage] = useState<"people" | "slots">("people");
+  const [playerSlots, setPlayerSlots] = useState("0");
+  const [staffSlots, setStaffSlots] = useState("0");
   const [selectedTeam, setSelectedTeam] = useState(teamId);
   const [confirm, setConfirm] = useState<string[] | null>(null);
   const [difference, setDifference] = useState<string | null>(null);
@@ -76,6 +90,9 @@ export function BankTransferForm({
   if (selectedTeam !== teamId) {
     setSelectedTeam(teamId);
     setSelected([]);
+    setCoverage("people");
+    setPlayerSlots("0");
+    setStaffSlots("0");
     setConfirm(null);
     setDifference(null);
     setLocalError(null);
@@ -88,6 +105,9 @@ export function BankTransferForm({
     setReference("");
     setPaidOn(today);
     setSelected([]);
+    setCoverage("people");
+    setPlayerSlots("0");
+    setStaffSlots("0");
     setLocalError(null);
   }
 
@@ -157,18 +177,77 @@ export function BankTransferForm({
     setConfirm(lines);
   }
 
+  function reviewSlots() {
+    const players = parseSlotCount(playerSlots);
+    const staff = parseSlotCount(staffSlots);
+    const date = parseTransferDate(paidOn);
+    const ref = parseTransferReference(reference);
+    if (!players.ok || !staff.ok || !date || !ref || !playerFee || !staffFee) {
+      setLocalError(it.adminBankInvalidSlots);
+      setConfirm(null);
+      return;
+    }
+    const staffCount = staffFee.status === "free" ? 0 : staff.value;
+    const quoted = quoteBankTransferSlots({
+      playerSlots: players.value,
+      staffSlots: staffCount,
+      playerFee,
+      staffFee,
+    });
+    if (quoted.status === "staff_free") {
+      setLocalError(it.adminBankStaffFreeSlots);
+      setConfirm(null);
+      return;
+    }
+    if (quoted.status === "fee_missing") {
+      setLocalError(it.adminBankMissing);
+      setConfirm(null);
+      return;
+    }
+    if (quoted.status !== "ready") {
+      setLocalError(it.adminBankInvalidSlots);
+      setConfirm(null);
+      return;
+    }
+    const amountLabel = formatEuro(quoted.expectedCents);
+    setAmount(amountLabel);
+    setLocalError(null);
+    setConfirm([
+      `${it.adminBankPlayerSlots}: ${players.value}`,
+      `${it.adminBankStaffSlots}: ${staffCount}`,
+      `${it.adminBankSlotsTotal}: ${amountLabel} ${currency}`,
+      `${it.adminBankReceived}: ${amountLabel} ${currency}`,
+      `${it.adminBankReference}: ${ref}`,
+      `${it.adminBankDate}: ${paidOn}`,
+    ]);
+  }
+
   const ready = quote?.status === "ready" ? quote : null;
   const memberMode = Boolean(teamId) && paymentMode !== "TEAM" && paymentMode !== null;
   const parsedAmount = parseEuroToCents(amount);
   const okBanner = `${fields.banner} ${fields.bannerOk}`;
   const dangerBanner = `${fields.banner} ${fields.bannerDanger}`;
   const warnBanner = `${fields.banner} ${fields.bannerWarn}`;
+  const staffFree = staffFee?.status === "free";
+  const parsedPlayers = parseSlotCount(playerSlots);
+  const parsedStaff = parseSlotCount(staffSlots);
+  const slotQuote =
+    playerFee && staffFee && parsedPlayers.ok && parsedStaff.ok
+      ? quoteBankTransferSlots({
+          playerSlots: parsedPlayers.value,
+          staffSlots: staffFree ? 0 : parsedStaff.value,
+          playerFee,
+          staffFee,
+        })
+      : null;
   const savedText =
     state?.coverage === "team"
       ? it.adminBankSavedTeam
-      : state?.paymentCount
-        ? it.adminBankSaved
-        : it.adminBankSavedEmpty;
+      : state?.coverage === "slots"
+        ? it.adminBankSavedSlots
+        : state?.paymentCount
+          ? it.adminBankSaved
+          : it.adminBankSavedEmpty;
 
   return (
     <div className={styles.colMain}>
@@ -296,58 +375,190 @@ export function BankTransferForm({
       {memberMode ? (
         <section className={styles.sideCard}>
           <h2 className={styles.sectionTitle}>{it.adminBankPeople}</h2>
-          <p className={styles.meta}>{it.adminBankMembersHelp}</p>
-          {confirm ? (
-            <form action={action} className={fields.form}>
-              <input type="hidden" name="editionId" value={editionId} />
-              <input type="hidden" name="teamId" value={teamId} />
-              <input type="hidden" name="amount" value={amount} />
-              <input type="hidden" name="paidOn" value={paidOn} />
-              <input type="hidden" name="reference" value={reference} />
-              <input type="hidden" name="confirm" value="yes" />
-              {selected.map((id) => (
-                <input key={id} type="hidden" name="registrationId" value={id} />
-              ))}
-              <ul className={styles.confirmList}>
-                {confirm.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              {state?.error ? <ActionError error={state.error} code={state.code} /> : null}
-              <div className={fields.actions}>
-                <PendingSubmitButton idle={it.adminBankConfirm} pendingLabel={it.adminBankSaving} />
-                <Button type="button" variant="ghost" onClick={() => setConfirm(null)} disabled={pending}>
-                  {it.adminFeesCancel}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <div className={fields.form}>
-              <AmountFields
-                amount={amount}
-                paidOn={paidOn}
-                reference={reference}
-                today={today}
-                onAmount={setAmount}
-                onDate={setPaidOn}
-                onReference={setReference}
-              />
-              <BankTransferPeoplePicker
-                people={people}
-                currency={currency}
-                receivedCents={parsedAmount.ok ? parsedAmount.cents : null}
-                selectedIds={selected}
-                onChange={(ids) => {
-                  setSelected(ids);
+          <p className={styles.meta}>{it.adminBankCoverageHelp}</p>
+          <fieldset className={fields.group}>
+            <legend className={fields.legend}>{it.adminBankPeople}</legend>
+            <label className={fields.radio}>
+              <input
+                type="radio"
+                name="bank-coverage"
+                checked={coverage === "people"}
+                onChange={() => {
+                  setCoverage("people");
                   setConfirm(null);
                 }}
               />
-              <div className={fields.actions}>
-                <Button type="button" onClick={reviewMembers}>
-                  {it.adminBankReview}
-                </Button>
-              </div>
-            </div>
+              <span className={fields.choiceCopy}>{it.adminBankCoveragePeople}</span>
+            </label>
+            <label className={fields.radio}>
+              <input
+                type="radio"
+                name="bank-coverage"
+                checked={coverage === "slots"}
+                onChange={() => {
+                  setCoverage("slots");
+                  setSelected([]);
+                  setConfirm(null);
+                }}
+              />
+              <span className={fields.choiceCopy}>{it.adminBankCoverageSlots}</span>
+            </label>
+          </fieldset>
+          {coverage === "people" ? (
+            <>
+              <p className={styles.meta}>{it.adminBankMembersHelp}</p>
+              {confirm ? (
+                <form action={action} className={fields.form}>
+                  <input type="hidden" name="editionId" value={editionId} />
+                  <input type="hidden" name="teamId" value={teamId} />
+                  <input type="hidden" name="coverage" value="people" />
+                  <input type="hidden" name="amount" value={amount} />
+                  <input type="hidden" name="paidOn" value={paidOn} />
+                  <input type="hidden" name="reference" value={reference} />
+                  <input type="hidden" name="confirm" value="yes" />
+                  {selected.map((id) => (
+                    <input key={id} type="hidden" name="registrationId" value={id} />
+                  ))}
+                  <ul className={styles.confirmList}>
+                    {confirm.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  {state?.error ? <ActionError error={state.error} code={state.code} /> : null}
+                  <div className={fields.actions}>
+                    <PendingSubmitButton idle={it.adminBankConfirm} pendingLabel={it.adminBankSaving} />
+                    <Button type="button" variant="ghost" onClick={() => setConfirm(null)} disabled={pending}>
+                      {it.adminFeesCancel}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className={fields.form}>
+                  <AmountFields
+                    amount={amount}
+                    paidOn={paidOn}
+                    reference={reference}
+                    today={today}
+                    onAmount={setAmount}
+                    onDate={setPaidOn}
+                    onReference={setReference}
+                  />
+                  <BankTransferPeoplePicker
+                    people={people}
+                    currency={currency}
+                    receivedCents={parsedAmount.ok ? parsedAmount.cents : null}
+                    selectedIds={selected}
+                    onChange={(ids) => {
+                      setSelected(ids);
+                      setConfirm(null);
+                    }}
+                  />
+                  <div className={fields.actions}>
+                    <Button type="button" onClick={reviewMembers}>
+                      {it.adminBankReview}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {confirm ? (
+                <form action={action} className={fields.form}>
+                  <input type="hidden" name="editionId" value={editionId} />
+                  <input type="hidden" name="teamId" value={teamId} />
+                  <input type="hidden" name="coverage" value="slots" />
+                  <input type="hidden" name="playerSlots" value={playerSlots} />
+                  <input type="hidden" name="staffSlots" value={staffFree ? "0" : staffSlots} />
+                  <input type="hidden" name="amount" value={amount} />
+                  <input type="hidden" name="paidOn" value={paidOn} />
+                  <input type="hidden" name="reference" value={reference} />
+                  <input type="hidden" name="confirm" value="yes" />
+                  <ul className={styles.confirmList}>
+                    {confirm.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  {state?.error ? <ActionError error={state.error} code={state.code} /> : null}
+                  <div className={fields.actions}>
+                    <PendingSubmitButton idle={it.adminBankConfirm} pendingLabel={it.adminBankSaving} />
+                    <Button type="button" variant="ghost" onClick={() => setConfirm(null)} disabled={pending}>
+                      {it.adminFeesCancel}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className={fields.form}>
+                  <div className={styles.feeGrid}>
+                    <div className={fields.field}>
+                      <label className={fields.label} htmlFor="bank-player-slots">
+                        {it.adminBankPlayerSlots}
+                      </label>
+                      <input
+                        id="bank-player-slots"
+                        className={fields.input}
+                        inputMode="numeric"
+                        value={playerSlots}
+                        onChange={(event) => {
+                          setPlayerSlots(event.target.value);
+                          setConfirm(null);
+                        }}
+                      />
+                      {playerFee?.status === "ready" ? (
+                        <p className={fields.help}>
+                          {formatEuro(playerFee.cents)} {currency}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className={fields.field}>
+                      <label className={fields.label} htmlFor="bank-staff-slots">
+                        {it.adminBankStaffSlots}
+                      </label>
+                      <input
+                        id="bank-staff-slots"
+                        className={fields.input}
+                        inputMode="numeric"
+                        value={staffFree ? "0" : staffSlots}
+                        disabled={staffFree}
+                        onChange={(event) => {
+                          setStaffSlots(event.target.value);
+                          setConfirm(null);
+                        }}
+                      />
+                      <p className={fields.help}>
+                        {staffFree
+                          ? it.adminBankStaffSlotsDisabled
+                          : staffFee?.status === "ready"
+                            ? `${formatEuro(staffFee.cents)} ${currency}`
+                            : null}
+                      </p>
+                    </div>
+                  </div>
+                  {slotQuote?.status === "ready" ? (
+                    <p>
+                      <strong>
+                        {it.adminBankSlotsTotal}: {formatEuro(slotQuote.expectedCents)} {currency}
+                      </strong>
+                    </p>
+                  ) : null}
+                  <AmountFields
+                    amount={slotQuote?.status === "ready" ? formatEuro(slotQuote.expectedCents) : amount}
+                    paidOn={paidOn}
+                    reference={reference}
+                    today={today}
+                    amountReadOnly
+                    onAmount={setAmount}
+                    onDate={setPaidOn}
+                    onReference={setReference}
+                  />
+                  <div className={fields.actions}>
+                    <Button type="button" onClick={reviewSlots}>
+                      {it.adminBankReview}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       ) : null}
@@ -400,6 +611,7 @@ function AmountFields({
   paidOn,
   reference,
   today,
+  amountReadOnly,
   onAmount,
   onDate,
   onReference,
@@ -409,6 +621,7 @@ function AmountFields({
   paidOn: string;
   reference: string;
   today: string;
+  amountReadOnly?: boolean;
   onAmount: (value: string) => void;
   onDate: (value: string) => void;
   onReference: (value: string) => void;
@@ -426,6 +639,7 @@ function AmountFields({
             className={fields.input}
             inputMode="decimal"
             value={amount}
+            readOnly={amountReadOnly}
             onChange={(event) => onAmount(event.target.value)}
           />
         </div>

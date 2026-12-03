@@ -1,5 +1,7 @@
 import { prisma } from "@/shared/lib/prisma";
 import { writeAuditLog } from "@/shared/lib/audit";
+import { resolveParticipantFee } from "@/features/payments/domain/fees";
+import type { ParticipantCategory } from "@/features/teams/domain/staff";
 import { leagueRegistrationSelect } from "@/features/league/data/select";
 import {
   filterLeaguePlayers,
@@ -18,13 +20,19 @@ type LeagueRegistrationRow = {
   id: string;
   status: string;
   reviewedAt: Date | null;
-  category: string;
+  category: ParticipantCategory;
   editionId: string;
   team: {
     id: string;
     name: string;
     schoolId: string;
+    playerFeeCents: number | null;
+    staffFeeCents: number | null;
     school: { id: string; name: string; city: string | null };
+    edition: {
+      playerFeeAmount: { toString(): string } | number | null;
+      staffFeeAmount: { toString(): string } | number | null;
+    };
   };
   playerProfile: { firstName: string; lastName: string };
   documents: { status: string; expiresAt: Date | null }[];
@@ -61,6 +69,15 @@ function toPlayerRecords(
         paymentMode,
         playerSucceeded: row.payments.some((payment) => payment.status === "SUCCEEDED"),
         teamSucceeded: teamPaid.has(row.team.id),
+        waived:
+          resolveParticipantFee({
+            category: row.category,
+            paymentMode,
+            teamPlayerFeeCents: row.team.playerFeeCents,
+            teamStaffFeeCents: row.team.staffFeeCents,
+            editionPlayerFee: row.team.edition.playerFeeAmount,
+            editionStaffFee: row.team.edition.staffFeeAmount,
+          }).status === "free",
       }),
       completedAt: leagueCompletionDate(row.status, row.reviewedAt),
     };

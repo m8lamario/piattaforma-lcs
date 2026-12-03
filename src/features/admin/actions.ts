@@ -29,12 +29,14 @@ import { isWellFormedInviteToken } from "@/features/teams/domain/token";
 import { ensureEmailVerification } from "@/features/auth/data/emailVerification";
 import { emailVerificationPath } from "@/features/auth/domain/verify";
 import { fail, failValidation, type ActionFailure, type ActionState } from "@/shared/errors";
+import { revokeTeamRosterConfirmation } from "@/features/teams/data/rosterConfirmation";
+import { revokeRosterConfirmationSchema } from "@/features/teams/schemas/rosterConfirmation";
 import { viewWriteDenial } from "@/shared/lib/readOnlyGuard";
 import { anonymizeUserAccount, deleteUserAccount } from "@/features/admin/data/lifecycle";
 import { anonymizeAccountSchema, deleteAccountSchema, schoolLifecycleSchema } from "@/features/admin/schemas/lifecycle";
 import { anonymizeSchoolAccount, deleteSchoolAccount } from "@/features/admin/data/schoolLifecycle";
 import { appOrigin } from "@/shared/config/app";
-import { parseEuroToCents } from "@/features/payments/domain/fees";
+import { parseEuroToCents, parseStaffFeeCents } from "@/features/payments/domain/fees";
 import { saveEditionDefaultFees, saveTeamFeeOverrides } from "@/features/admin/data/team-fees";
 import { resetEnrollmentAuthorization } from "@/features/consents/data/guardianAuth";
 import { realignOpenDocumentsForEdition } from "@/features/documents/data/inspect";
@@ -62,6 +64,12 @@ function decimalAmount(value: { toString(): string } | null | undefined) {
 function optionalFeeCents(raw: string) {
   if (!raw.trim()) return { ok: true as const, cents: null };
   const parsed = parseEuroToCents(raw);
+  return parsed.ok ? { ok: true as const, cents: parsed.cents } : { ok: false as const };
+}
+
+function optionalStaffFeeCents(raw: string) {
+  if (!raw.trim()) return { ok: true as const, cents: null };
+  const parsed = parseStaffFeeCents(raw);
   return parsed.ok ? { ok: true as const, cents: parsed.cents } : { ok: false as const };
 }
 
@@ -474,9 +482,10 @@ export async function saveEditionDefaultFeesAction(
   if (formData.get("confirm") !== "yes") return failValidation(itFeeConfirm());
   const editionId = String(formData.get("editionId") ?? "");
   const player = optionalFeeCents(String(formData.get("playerFee") ?? ""));
-  const staff = parseEuroToCents(String(formData.get("staffFee") ?? ""));
+  const staff = parseStaffFeeCents(String(formData.get("staffFee") ?? ""));
   const team = optionalFeeCents(String(formData.get("teamFee") ?? ""));
-  if (!player.ok || !staff.ok || !team.ok) return failValidation(itFeeInvalid());
+  if (!player.ok || !team.ok) return failValidation(itFeeInvalid());
+  if (!staff.ok) return failValidation(itStaffFeeInvalid());
   const edition = await getEditionAdmin(editionId);
   if (!edition) return fail("EDITION_NOT_FOUND");
   await saveEditionDefaultFees({
@@ -513,9 +522,10 @@ export async function saveTeamFeesAction(
   const editionId = String(formData.get("editionId") ?? "");
   const teamId = String(formData.get("teamId") ?? "");
   const player = optionalFeeCents(String(formData.get("playerFee") ?? ""));
-  const staff = optionalFeeCents(String(formData.get("staffFee") ?? ""));
+  const staff = optionalStaffFeeCents(String(formData.get("staffFee") ?? ""));
   const team = optionalFeeCents(String(formData.get("teamFee") ?? ""));
-  if (!player.ok || !staff.ok || !team.ok) return failValidation(itFeeInvalid());
+  if (!player.ok || !team.ok) return failValidation(itFeeInvalid());
+  if (!staff.ok) return failValidation(itStaffFeeInvalid());
   const saved = await saveTeamFeeOverrides({
     editionId,
     teamId,
@@ -574,8 +584,50 @@ export async function resetGuardianAuthorizationAction(
   return { done: true as const };
 }
 
+export async function revokeRosterConfirmationAction(
+  _prev: ActionFailure | { ok: true } | undefined,
+  formData: FormData,
+): Promise<ActionFailure | { ok: true }> {
+  const { session, actor } = await requireAdminActor();
+  if (!authorize(actor, "platform:admin").allow) return fail("FORBIDDEN_RESOURCE");
+  const parsed = revokeRosterConfirmationSchema.safeParse({
+    teamId: formData.get("teamId"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) {
+    return fail("TEAM_ROSTER_REVOKE_REASON_REQUIRED");
+  }
+  const result = await revokeTeamRosterConfirmation({
+    teamId: parsed.data.teamId,
+    actorUserId: session.user.id,
+    reason: parsed.data.reason,
+  });
+  if (!result.ok) {
+    if (result.reason === "reason_required") return fail("TEAM_ROSTER_REVOKE_REASON_REQUIRED");
+    return fail("TEAM_ROSTER_NOT_CONFIRMED");
+  }
+  const trace = await userAgentAndIp();
+  await writeAuditLog({
+    actorUserId: session.user.id,
+    action: "ROSTER_CONFIRMATION_REVOKED",
+    entityType: "Team",
+    entityId: parsed.data.teamId,
+    metadata: { reason: parsed.data.reason },
+    ...trace,
+  });
+  revalidatePath(`/admin/squadre/${parsed.data.teamId}`);
+  revalidatePath("/squadra");
+  revalidatePath("/squadra/conferma");
+  revalidatePath("/area");
+  return { ok: true as const };
+}
+
 function itFeeInvalid() {
   return "Inserisci un importo in euro maggiore di zero, con al massimo due decimali.";
+}
+
+function itStaffFeeInvalid() {
+  return "Per lo staff inserisci zero (gratuito) o un importo maggiore di zero, con al massimo due decimali.";
 }
 
 function itFeeConfirm() {

@@ -11,7 +11,7 @@ import { writeRepresentativeFlow } from "./representativeFlow";
 
 type RoleChoice = "NONE" | "PLAYER" | "STAFF";
 
-export function RepresentativeRoleForm({ teamId }: { teamId: string }) {
+export function RepresentativeRoleForm({ teamId, rosterLocked = false }: { teamId: string; rosterLocked?: boolean }) {
   const router = useRouter();
   const [choice, setChoice] = useState<RoleChoice>("NONE");
   const [state, action, pending] = useActionState(joinRepresentativeAsParticipantAction, undefined);
@@ -61,12 +61,12 @@ export function RepresentativeRoleForm({ teamId }: { teamId: string }) {
             name="roleChoice"
             value="PLAYER"
             checked={choice === "PLAYER"}
-            disabled={pending || (submitting && !failed && choice !== "PLAYER")}
+            disabled={rosterLocked || pending || (submitting && !failed && choice !== "PLAYER")}
             onChange={() => setChoice("PLAYER")}
           />
           <span className={fields.choiceCopy}>
             <strong>{it.repRolePlayer}</strong>
-            <span className={fields.help}>{it.repRolePlayerHelp}</span>
+            <span className={fields.help}>{rosterLocked ? it.repRolePlayerLocked : it.repRolePlayerHelp}</span>
           </span>
         </label>
         <label className={fields.radio}>

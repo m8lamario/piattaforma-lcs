@@ -1,4 +1,5 @@
 import type { PublicationFlags } from "@/features/consents/domain/boxes";
+import { isInactiveRegistrationStatus } from "@/features/registrations/domain/requirements";
 import { staffOccupiesSlot } from "@/features/teams/domain/staff";
 
 export type RosterGuardianState = "na" | "none" | "pending" | "authorized" | "refused";
@@ -51,6 +52,7 @@ export const ROSTER_FILTERS = [
   "guardian",
   "unpaid",
   "medical",
+  "jersey",
 ] as const;
 
 export type RosterFilter = (typeof ROSTER_FILTERS)[number];
@@ -79,6 +81,28 @@ export function rosterFilterHref(filter: RosterFilter | null): string {
   return filter ? `/squadra?stato=${filter}` : "/squadra";
 }
 
+export function normalizeJerseyNumber(value: string | null | undefined) {
+  const trimmed = value?.trim() ?? "";
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function duplicateJerseyIds(players: { registrationId: string; jerseyNumber: string | null }[]) {
+  const buckets = new Map<string, string[]>();
+  for (const player of players) {
+    const number = normalizeJerseyNumber(player.jerseyNumber);
+    if (!number) continue;
+    const list = buckets.get(number) ?? [];
+    list.push(player.registrationId);
+    buckets.set(number, list);
+  }
+  return [...buckets.values()].filter((ids) => ids.length > 1).flat();
+}
+
+export function jerseyIssueIds(players: { registrationId: string; jerseyNumber: string | null }[]) {
+  const missing = players.filter((player) => !normalizeJerseyNumber(player.jerseyNumber)).map((player) => player.registrationId);
+  return [...new Set([...missing, ...duplicateJerseyIds(players)])];
+}
+
 export function matchesRosterFilter(
   row: Pick<
     RosterRow,
@@ -92,11 +116,13 @@ export function matchesRosterFilter(
     | "paymentCovered"
     | "sportEligible"
     | "category"
+    | "jerseyNumber"
   >,
   filter: RosterFilter | null,
 ): boolean {
   if (!filter) return true;
   if (row.registrationStatus === "WITHDRAWN") return filter === "withdrawn";
+  if (filter === "jersey") return false;
   if (filter === "publication") return Boolean(row.publication && row.publication.status !== "publishable");
   if (filter === "unverified") return row.emailVerified === false;
   if (filter === "guardian") {
@@ -121,6 +147,7 @@ export function matchesRosterFilter(
 export function filterRoster<
   T extends Pick<
     RosterRow,
+    | "registrationId"
     | "registrationStatus"
     | "medicalStatus"
     | "publication"
@@ -131,8 +158,16 @@ export function filterRoster<
     | "paymentCovered"
     | "sportEligible"
     | "category"
+    | "jerseyNumber"
   >,
 >(rows: T[], filter: RosterFilter | null): T[] {
+  if (filter === "jersey") {
+    const active = rows.filter(
+      (row) => row.category !== "STAFF" && !isInactiveRegistrationStatus(row.registrationStatus),
+    );
+    const issues = new Set(jerseyIssueIds(active));
+    return rows.filter((row) => issues.has(row.registrationId));
+  }
   return rows.filter((row) => matchesRosterFilter(row, filter));
 }
 
@@ -141,18 +176,20 @@ export type RosterCauseCounts = {
   guardian: number;
   unpaid: number;
   medical: number;
+  jersey: number;
 };
 
 export function summarizeRosterCauses(
-  rows: Parameters<typeof matchesRosterFilter>[0][],
+  rows: (Parameters<typeof matchesRosterFilter>[0] & Pick<RosterRow, "registrationId">)[],
 ): RosterCauseCounts {
-  const counts: RosterCauseCounts = { unverified: 0, guardian: 0, unpaid: 0, medical: 0 };
+  const counts: RosterCauseCounts = { unverified: 0, guardian: 0, unpaid: 0, medical: 0, jersey: 0 };
   for (const row of rows) {
     if (matchesRosterFilter(row, "unverified")) counts.unverified += 1;
     if (matchesRosterFilter(row, "guardian")) counts.guardian += 1;
     if (matchesRosterFilter(row, "unpaid")) counts.unpaid += 1;
     if (matchesRosterFilter(row, "medical")) counts.medical += 1;
   }
+  counts.jersey = filterRoster(rows, "jersey").length;
   return counts;
 }
 

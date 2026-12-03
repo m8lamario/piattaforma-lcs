@@ -17,6 +17,7 @@ export const SCHOOL_CHECKLIST_COPY: Record<SchoolChecklistItem["id"], string> = 
   media: it.schoolChecklistMedia,
   playerPayment: it.schoolChecklistPlayerPayment,
   own: it.schoolChecklistOwn,
+  confirm: it.schoolChecklistConfirm,
   medical: it.schoolChecklistMedical,
 };
 
@@ -30,6 +31,7 @@ const ICON: Record<SchoolChecklistItem["id"], IconName> = {
   media: "camera",
   playerPayment: "payment",
   own: "area",
+  confirm: "fileCheck",
   medical: "medical",
 };
 

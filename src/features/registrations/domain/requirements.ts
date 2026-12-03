@@ -47,6 +47,7 @@ export type PaymentEvidence = {
   mode: "PLAYER" | "TEAM" | "BOTH";
   playerSucceeded: boolean;
   teamSucceeded: boolean;
+  waived?: boolean;
 };
 
 export type { ParticipantCategory };
@@ -94,6 +95,7 @@ function requirementApplies(requirement: EditionRequirement, evidence: Registrat
 }
 
 export function isPaymentCovered(payment: PaymentEvidence) {
+  if (payment.waived) return true;
   if (payment.teamSucceeded) return true;
   if (payment.mode === "TEAM") return false;
   return payment.playerSucceeded;

@@ -26,6 +26,7 @@ import { workspaceWriteCode } from "@/features/registrations/domain/writeGate";
 import { authorize } from "@/shared/authz/authorize";
 import { getActorByUserId } from "@/shared/authz/getActor";
 import { fail, failValidation, type ActionFailure } from "@/shared/errors";
+import { userHasPlayerRosterLock } from "@/features/teams/data/rosterConfirmation";
 import { viewWriteDenial } from "@/shared/lib/readOnlyGuard";
 import { writeAuditLog } from "@/shared/lib/audit";
 import { prisma } from "@/shared/lib/prisma";
@@ -63,6 +64,9 @@ async function requireWritableRegistration() {
   const windowCode = workspaceWriteCode(workspace.registration);
   if (windowCode) {
     return { failure: fail(windowCode), session, actor, workspace: null };
+  }
+  if (workspace.registration.category === "PLAYER" && (await userHasPlayerRosterLock(session.user.id))) {
+    return { failure: fail("TEAM_ROSTER_LOCKED"), session, actor, workspace };
   }
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
