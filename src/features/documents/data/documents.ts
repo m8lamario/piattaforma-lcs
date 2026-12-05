@@ -2,7 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import type { DocumentStatus, MedicalCertificateKind } from "@generated/client";
 import { MAX_UPLOAD_BYTES } from "@/shared/config/app";
 import { prisma } from "@/shared/lib/prisma";
+import { logger } from "@/shared/lib/logger";
 import { storageAdapter } from "@/shared/adapters";
+import { purgeDocumentBlob } from "@/features/documents/data/retention";
 import { adminDocumentSelect } from "@/features/documents/domain/adminView";
 import { sanitizeFilename, stubScan } from "@/features/documents/domain/filename";
 import { declaredMimeMatches, detectAllowedMime } from "@/features/documents/domain/magic";
@@ -291,6 +293,7 @@ export async function storeMedicalCertificate(input: {
         status: { not: "REPLACED" },
         typeId: type.id,
       },
+      orderBy: { uploadedAt: "desc" },
     });
     const created = await tx.document.create({
       data: {
@@ -316,8 +319,16 @@ export async function storeMedicalCertificate(input: {
   });
 
   if (document.replacedId) {
-    const { purgeDocumentBlob } = await import("@/features/documents/data/retention");
-    await purgeDocumentBlob(document.replacedId);
+    try {
+      await purgeDocumentBlob(document.replacedId);
+    } catch (error) {
+      const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+      logger.error("document.purge_failed", {
+        documentId: document.replacedId,
+        error: error instanceof Error ? error.name : "unknown",
+        code: typeof code === "string" ? code : undefined,
+      });
+    }
   }
 
   try {
