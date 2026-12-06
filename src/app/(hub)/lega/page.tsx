@@ -3,6 +3,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { ButtonLink } from "@/shared/ui/Button";
 import { requireLeagueAccount, requireLeagueSupervisor } from "@/shared/authz/requireStaff";
 import { listLeagueWorkspace } from "@/features/league/data/overview";
+import { InstallAppButton } from "@/features/league/ui/InstallAppButton";
 import { LeagueFrame } from "@/features/league/ui/LeagueFrame";
 import { LeagueStats } from "@/features/league/ui/LeagueStats";
 import { LeagueSchoolList } from "@/features/league/ui/LeagueSchoolList";
@@ -36,6 +37,7 @@ export default async function LeagueOverviewPage() {
         description={it.leagueOverviewHelp}
         actions={
           <div className={styles.actions}>
+            <InstallAppButton />
             <ButtonLink href="/lega/export/riepilogo" variant="secondary" icon="download">
               {it.leagueExportSummary}
             </ButtonLink>

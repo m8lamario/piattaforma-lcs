@@ -23,6 +23,14 @@ const machton = localFont({
 export const metadata: Metadata = {
   title: it.appName,
   description: it.tagline,
+  appleWebApp: {
+    capable: true,
+    title: "LCS Hub",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

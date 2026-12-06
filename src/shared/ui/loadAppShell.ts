@@ -8,15 +8,19 @@ import {
   isLeagueSupervisorRole,
   representativeTeamIds,
 } from "@/shared/authz/getActor";
+import { countPendingSchoolAccessRequestsForEdition } from "@/features/school-access/data/requests";
 import { countUnreadNotifications } from "@/features/notifications/data/notifications";
 import { shellNavFlags } from "./shellNav";
 
 export const loadAppShell = cache(async (userId: string) => {
-  const [access, unreadCount] = await Promise.all([
-    loadUserAccess(userId),
-    countUnreadNotifications(userId),
-  ]);
+  const access = await loadUserAccess(userId);
   const actor = access?.actor ?? null;
+  const [unreadCount, leaguePendingCount] = await Promise.all([
+    countUnreadNotifications(userId),
+    actor?.leagueEditionId
+      ? countPendingSchoolAccessRequestsForEdition(actor.leagueEditionId)
+      : Promise.resolve(0),
+  ]);
   const flags = shellNavFlags({
     isRepresentative: actor ? representativeTeamIds(actor).length > 0 : false,
     isStaffOrReviewer: actor ? isStaff(actor) || isMedicalReviewer(actor) : false,
@@ -31,6 +35,7 @@ export const loadAppShell = cache(async (userId: string) => {
     actor,
     ...flags,
     unreadCount,
+    leaguePendingCount,
     emailVerified: Boolean(access?.emailVerified),
   };
 });

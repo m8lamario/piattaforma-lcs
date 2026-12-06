@@ -87,6 +87,7 @@ describe("authorize deny-by-default", () => {
     expect(authorize(reviewer, "document:review", ownDoc).allow).toBe(true);
     expect(authorize(reviewer, "document:read_file", ownDoc).allow).toBe(true);
     expect(authorize(reviewer, "admin:manage").allow).toBe(false);
+    expect(authorize(reviewer, "school_access:review", { editionId: "edition-a" }).allow).toBe(false);
     expect(authorize(reviewer, "email:send").allow).toBe(false);
   });
 
@@ -261,7 +262,7 @@ describe("authorize deny-by-default", () => {
     expect(authorize(superAdmin, "media:verify", { competitionId: "competition-b" }).allow).toBe(true);
   });
 
-  it("isola il supervisore di lega sulla propria edizione in sola lettura", () => {
+  it("isola il supervisore di lega sulla propria edizione", () => {
     const supervisor: Actor = {
       userId: "supervisor-1",
       roles: [{ role: "LEAGUE_SUPERVISOR" }],
@@ -275,6 +276,9 @@ describe("authorize deny-by-default", () => {
     expect(authorize(supervisor, "league:read", { editionId: "edition-b" }).allow).toBe(false);
     expect(authorize(supervisor, "league:manage").allow).toBe(false);
     expect(authorize(supervisor, "admin:manage").allow).toBe(false);
+    expect(authorize(supervisor, "school_access:review", { editionId: "edition-a" }).allow).toBe(true);
+    expect(authorize(supervisor, "school_access:review").allow).toBe(false);
+    expect(authorize(supervisor, "school_access:review", { editionId: "edition-b" }).allow).toBe(false);
     expect(authorize(supervisor, "registration:read", ownDoc).allow).toBe(false);
     expect(authorize(supervisor, "registration:write", ownDoc).allow).toBe(false);
     expect(authorize(supervisor, "document:read_status", ownDoc).allow).toBe(false);
@@ -288,10 +292,15 @@ describe("authorize deny-by-default", () => {
 
     const suspended: Actor = { ...supervisor, leagueEditionId: null };
     expect(authorize(suspended, "league:read", { editionId: "edition-a" }).allow).toBe(false);
+    expect(authorize(suspended, "school_access:review", { editionId: "edition-a" }).allow).toBe(false);
 
     expect(authorize(orgAdmin, "league:manage").allow).toBe(true);
+    expect(authorize(orgAdmin, "school_access:review", { editionId: "edition-a" }).allow).toBe(true);
+    expect(authorize(superAdmin, "school_access:review", { editionId: "edition-b" }).allow).toBe(true);
     expect(authorize(orgAdmin, "document:read_file", ownDoc).allow).toBe(false);
     expect(authorize(player, "league:read", { editionId: "edition-a" }).allow).toBe(false);
+    expect(authorize(player, "school_access:review", { editionId: "edition-a" }).allow).toBe(false);
+    expect(authorize(rep, "school_access:review", { editionId: "edition-a" }).allow).toBe(false);
     expect(authorize(rep, "league:manage").allow).toBe(false);
   });
 

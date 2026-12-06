@@ -62,6 +62,9 @@ sequenceDiagram
   LS->>Sys: /lega scuole e giocatori
   Sys->>Sys: where Team.editionId = assegnazione
   Sys->>LS: stati sintetici, senza file
+  LS->>Sys: /lega/richieste della propria edizione
+  LS->>Sys: approva o rifiuta
+  Sys->>Sys: stessa creazione squadra e account del percorso staff
 ```
 
 ## 2. Link di iscrizione della squadra (ingresso unico v1)
@@ -245,7 +248,7 @@ I template hanno placeholder e non includono CF o link firmati lunghi in chiaro 
 
 ## 10. Invito rappresentante e reinvio giocatore
 
-- Scuola nuova: form pubblico `/richiedi-accesso`; solo Org/Super Admin approva o rifiuta; l’account nasce senza password e si attiva su `/attiva-account/[token]`. Nessuna password in email. Il ruolo assegnato è solo `TEAM_REPRESENTATIVE`.
+- Scuola nuova: form pubblico `/richiedi-accesso`. Approva o rifiuta Org/Super Admin, oppure il supervisore di lega attivo di quell’edizione. L’account nasce senza password e si attiva su `/attiva-account/[token]`. Nessuna password in email. Il ruolo assegnato è solo `TEAM_REPRESENTATIVE`. Il supervisore riceve notifica e email con link a `/lega/richieste/[id]`; lo staff resta su `/admin/richieste/[id]`.
 - Staff: `StaffInvite` per email+squadra già esistente; redeem su `/invito-staff/[token]`; account unico se l’email è già giocatore.
 - Reinvio giocatore: revoca il pending precedente e emette un nuovo token (visibile una volta in UI). Il plaintext non si rimostra.
 - CSV rappresentante: `email,firstName,lastName`, max 50, CF mai.

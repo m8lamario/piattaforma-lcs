@@ -79,11 +79,13 @@ Un utente può avere più ruoli (es. rappresentante che è anche giocatore). La 
 /media                         verifica liberatorie (media partner)
 /attiva-media/[token]          password del media partner
 
-/lega                          panoramica edizione del supervisore (sola lettura)
-/lega/scuole
+/lega                          panoramica edizione del supervisore
+/lega/scuole                   consultazione
 /lega/scuole/[schoolId]
-/lega/giocatori
+/lega/giocatori                consultazione
 /lega/giocatori/[registrationId]
+/lega/richieste                richieste di accesso della propria edizione
+/lega/richieste/[id]           approva, rifiuta, reinvia attivazione
 /lega/export/giocatori
 /lega/export/riepilogo
 /attiva-supervisore/[token]    password del supervisore di lega

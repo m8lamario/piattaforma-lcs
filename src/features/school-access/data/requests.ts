@@ -62,8 +62,21 @@ export async function listSchoolAccessRequests(status?: SchoolRegistrationStatus
   });
 }
 
+export async function listSchoolAccessRequestsForEdition(editionId: string, status?: SchoolRegistrationStatus) {
+  return prisma.schoolRegistrationRequest.findMany({
+    where: { editionId, ...(status ? { status } : {}) },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: requestInclude,
+  });
+}
+
 export async function countPendingSchoolAccessRequests() {
   return prisma.schoolRegistrationRequest.count({ where: { status: "PENDING" } });
+}
+
+export async function countPendingSchoolAccessRequestsForEdition(editionId: string) {
+  return prisma.schoolRegistrationRequest.count({ where: { editionId, status: "PENDING" } });
 }
 
 export async function getSchoolAccessRequest(id: string) {
@@ -71,6 +84,12 @@ export async function getSchoolAccessRequest(id: string) {
     where: { id },
     include: requestInclude,
   });
+}
+
+export async function getSchoolAccessRequestForEdition(id: string, editionId: string) {
+  const request = await getSchoolAccessRequest(id);
+  if (!request || request.editionId !== editionId) return null;
+  return request;
 }
 
 export async function gatherSchoolAccessFacts(

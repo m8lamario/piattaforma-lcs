@@ -14,7 +14,7 @@ Oggi le iscrizioni a coppe studentesche locali sono frammentate. ESL/LCS opera a
 | Organization Admin | Revisionare e sbloccare le iscrizioni | Documenti sparsi, nessuna traccia |
 | Super Admin | Configurare piattaforma, ruoli, informative | Errori di configurazione su dati sensibili |
 | Media Partner | Verificare in campo se un giocatore è autorizzato a foto, video e social | Vedere dati non necessari o coppe non assegnate |
-| Supervisore di lega | Capire in pochi secondi lo stato delle iscrizioni della propria edizione | Vedere altre leghe, file medici o dati personali non necessari |
+| Supervisore di lega | Capire lo stato delle iscrizioni della propria edizione e far entrare le scuole che chiedono accesso | Vedere altre leghe, file medici o dati dei giocatori non necessari |
 
 ## 3. Promessa v1
 
@@ -77,7 +77,9 @@ Il giocatore entra **solo con il link della propria squadra**, indica la propria
 
 - Accedere a `/lega` dopo attivazione, sulla sola edizione assegnata.
 - Vedere scuole e giocatori `PLAYER` di quell’edizione, con stato iscrizione, stato medico sintetico e stato pagamento sintetico.
-- Esportare CSV delle stesse colonne. Non aprire file medici, recapiti, CF, tutori, importi o ricevute. Non modificare nulla.
+- Esportare CSV delle stesse colonne. Non aprire file medici, recapiti dei giocatori, CF, tutori, importi o ricevute. Non modificare rose, pagamenti o documenti.
+- Vedere le richieste di accesso scuola della propria edizione, con i recapiti del richiedente, e approvarle o rifiutarle. L’approvazione crea squadra e account rappresentante. Può reinviare il link di attivazione finché l’account non ha una password.
+- Salvare l’hub sul dispositivo dal pulsante in panoramica. L’app installata non conserva una copia offline dei dati.
 
 ## 8. Dati giocatore (minimi)
 

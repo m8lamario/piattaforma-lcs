@@ -23,7 +23,7 @@ Leonessa Cup e altri siti locali **non** vengono modificati da questo repository
 7. **Nessun dark pattern.** I consensi non necessari non sono obbligatori per sbloccare l’iscrizione.
 8. **Documentazione come fonte di verità.** Il codice segue i documenti. Una decisione nuova si scrive nei docs, poi si implementa.
 9. **Una persona, un account.** Anche i minorenni hanno un account proprio. Il genitore/tutore è un contatto collegato, non il titolare del login. L’inserimento dei dati del genitore da parte del minore non è un’autorizzazione. Gli atti che richiedono il genitore si registrano dal link dedicato, come azione del guardian, non della sessione del minore. La validità giuridica di quel click resta OD-002.
-10. **Ingresso controllato.** In v1 i giocatori non si iscrivono da catalogo. Ogni squadra ha un solo link di iscrizione: il rappresentante lo condivide, il giocatore indica la propria email nel form. Una scuola non ancora in piattaforma può chiedere accesso da `/richiedi-accesso`; l’account del rappresentante nasce solo dopo approvazione `admin:manage`. Gli inviti staff restano personali per un ulteriore rappresentante su una squadra già creata. Lo staff tecnico di gara è un’altra cosa: categoria `STAFF` sulla stessa iscrizione, massimo 5 per squadra, senza certificato medico. Non è un ruolo di permesso.
+10. **Ingresso controllato.** In v1 i giocatori non si iscrivono da catalogo. Ogni squadra ha un solo link di iscrizione: il rappresentante lo condivide, il giocatore indica la propria email nel form. Una scuola non ancora in piattaforma può chiedere accesso da `/richiedi-accesso`; l’account del rappresentante nasce solo dopo approvazione `admin:manage` o del supervisore di quell’edizione. Gli inviti staff restano personali per un ulteriore rappresentante su una squadra già creata. Lo staff tecnico di gara è un’altra cosa: categoria `STAFF` sulla stessa iscrizione, massimo 5 per squadra, senza certificato medico. Non è un ruolo di permesso.
 
 ## 3. Cosa il prodotto è / non è
 
@@ -44,7 +44,7 @@ Leonessa Cup e altri siti locali **non** vengono modificati da questo repository
 - **Medical Reviewer** — unico ruolo di piattaforma (oltre Super Admin) che apre e revisiona i file dei certificati, con audit di ogni accesso.
 - **Super Admin** — gestione completa della piattaforma, incluso il file medico quando necessario.
 - **Media Partner** — verifica le autorizzazioni foto/video/social dei giocatori delle competizioni assegnate. Non vede liberatorie complete, certificati, contatti o altri dati non necessari.
-- **League Supervisor** — monitora in sola lettura le iscrizioni delle scuole della propria edizione. Vede lo **stato** sintetico dei certificati, mai il file. Non modifica dati, pagamenti o documenti.
+- **League Supervisor** — monitora le iscrizioni delle scuole della propria edizione e decide le richieste di accesso di quella edizione (approva, rifiuta, reinvia l’attivazione). L’approvazione crea la squadra e l’account del rappresentante. Vede lo **stato** sintetico dei certificati, mai il file. Non modifica rose, pagamenti o documenti, e non vede altre edizioni.
 
 Ruolo previsto nel modello permessi, non nella UI v1: **Competition Organizer** (scope `competitionId`). Non riceve il file medico.
 
@@ -54,7 +54,7 @@ Salvo motivazione documentata in architecture / OPEN_DECISIONS:
 
 Next.js, React, TypeScript, PostgreSQL, Prisma, Auth.js, CSS Modules, Framer Motion, Zod, React Hook Form.
 
-La foundation è pronta a una futura app mobile/PWA (domain e authz disaccoppiati dalla pagina). La PWA **non** entra in M0.
+La dashboard del supervisore propone di salvare l’hub sul dispositivo (manifest e service worker). Il service worker non mette in cache pagine né dati personali: ogni richiesta resta in rete. Domain e authz restano indipendenti dalla pagina.
 
 ## 6. Processo di sviluppo
 

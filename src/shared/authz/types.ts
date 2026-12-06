@@ -41,6 +41,7 @@ export const ACTIONS = [
   "user:view_as",
   "league:read",
   "league:manage",
+  "school_access:review",
 ] as const;
 
 export type Action = (typeof ACTIONS)[number];

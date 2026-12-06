@@ -16,6 +16,7 @@ type Props = {
   showArea?: boolean;
   showLeague?: boolean;
   unreadCount?: number;
+  leaguePendingCount?: number;
   children: ReactNode;
 };
 
@@ -31,6 +32,7 @@ export function AppShell({
   showArea = true,
   showLeague = false,
   unreadCount,
+  leaguePendingCount,
   children,
 }: Props) {
   return (
@@ -43,6 +45,8 @@ export function AppShell({
           navOverview: it.navOverview,
           navLeagueSchools: it.navLeagueSchools,
           navLeaguePlayers: it.navLeaguePlayers,
+          navLeagueRequests: it.navLeagueRequests,
+          leaguePendingBadge: it.leaguePendingBadge,
           navMedia: it.navMedia,
           navMediaShort: it.navMediaShort,
           navArea: it.navArea,
@@ -83,6 +87,7 @@ export function AppShell({
         showArea={showArea}
         showLeague={showLeague}
         unreadCount={unreadCount}
+        leaguePendingCount={leaguePendingCount}
       />
       <div id="contenuto" className={styles.content} tabIndex={-1}>
         {children}

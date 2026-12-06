@@ -190,7 +190,7 @@ Ogni voce: problema, opzioni, decisione necessaria, conseguenze, impatto sullo s
 
 ## OD-025 Scan virus e PWA
 
-Già coperti: no PWA in M0; scan OD-021.
+Scan virus: OD-021. L’installazione sul dispositivo è consentita: manifest e service worker senza cache di dati personali. Non è un’app offline.
 
 ## OD-026 Titolare, DPO, contatti e registro
 

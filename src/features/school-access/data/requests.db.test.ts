@@ -305,4 +305,60 @@ describe.skipIf(!hasDatabase)("richiesta accesso scuola sul database", () => {
       expect(found).toBeNull();
     });
   });
+
+  it("non mescola le richieste di due edizioni", async () => {
+    const prisma = await client();
+    const suffix = randomBytes(4).toString("hex");
+    const competition = await prisma.competition.create({
+      data: { name: `Access Cup ${suffix}`, slug: `access-iso-${suffix}` },
+    });
+    const editionA = await prisma.edition.create({
+      data: { competitionId: competition.id, name: "A", year: 2026, isActive: true },
+    });
+    const editionB = await prisma.edition.create({
+      data: { competitionId: competition.id, name: "B", year: 2026, isActive: true },
+    });
+    try {
+      const { createSchoolAccessRequest, getSchoolAccessRequestForEdition, listSchoolAccessRequestsForEdition } =
+        await import("./requests");
+      const createdA = await createSchoolAccessRequest({
+        firstName: "Anna",
+        lastName: "Bianchi",
+        email: `a-${suffix}@scuola.test`,
+        phone: "3471234567",
+        schoolName: `Liceo A ${suffix}`,
+        city: "Brescia",
+        requesterRole: "INSTITUTE_REPRESENTATIVE",
+        institutionalEmail: "",
+        editionId: editionA.id,
+      });
+      const createdB = await createSchoolAccessRequest({
+        firstName: "Luca",
+        lastName: "Neri",
+        email: `b-${suffix}@scuola.test`,
+        phone: "3471234568",
+        schoolName: `Liceo B ${suffix}`,
+        city: "Bergamo",
+        requesterRole: "TEACHER",
+        institutionalEmail: "",
+        editionId: editionB.id,
+      });
+      expect(createdA.ok).toBe(true);
+      expect(createdB.ok).toBe(true);
+      if (!createdA.ok || !createdB.ok) return;
+
+      const listed = await listSchoolAccessRequestsForEdition(editionA.id);
+      expect(listed.map((row) => row.id)).toEqual([createdA.request.id]);
+      expect(await getSchoolAccessRequestForEdition(createdB.request.id, editionA.id)).toBeNull();
+      const own = await getSchoolAccessRequestForEdition(createdA.request.id, editionA.id);
+      expect(own?.id).toBe(createdA.request.id);
+      expect(own?.editionId).toBe(editionA.id);
+    } finally {
+      await prisma.schoolRegistrationRequest.deleteMany({
+        where: { editionId: { in: [editionA.id, editionB.id] } },
+      });
+      await prisma.edition.deleteMany({ where: { id: { in: [editionA.id, editionB.id] } } });
+      await prisma.competition.delete({ where: { id: competition.id } });
+    }
+  });
 });
