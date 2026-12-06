@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: it.appName,
     short_name: "LCS Hub",
     description: it.tagline,
-    start_url: "/area",
+    start_url: "/lega",
     scope: "/",
     display: "standalone",
     background_color: "#0e1016",

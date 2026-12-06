@@ -44,6 +44,13 @@ if (typeof window !== "undefined") {
   });
 }
 
+function registerInstallWorker() {
+  const timer = window.setTimeout(() => {
+    navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  }, 1500);
+  return () => window.clearTimeout(timer);
+}
+
 export function InstallAppButton() {
   const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [mode, setMode] = useState<"unknown" | "hidden" | "waiting" | "install" | "ios">("unknown");
@@ -51,9 +58,7 @@ export function InstallAppButton() {
   const titleId = useId();
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
-    }
+    const cancelRegister = "serviceWorker" in navigator ? registerInstallWorker() : undefined;
 
     const listener = (event: BeforeInstallPromptEvent) => {
       setPromptEvent(event);
@@ -74,12 +79,13 @@ export function InstallAppButton() {
     });
 
     return () => {
+      cancelRegister?.();
       listeners.delete(listener);
       window.cancelAnimationFrame(frame);
     };
   }, []);
 
-  if (mode !== "install" && mode !== "ios") return null;
+  if (mode === "unknown" || mode === "hidden") return null;
 
   function dismiss() {
     window.sessionStorage.setItem(DISMISS_KEY, "1");
@@ -97,33 +103,49 @@ export function InstallAppButton() {
     const choice = await promptEvent.userChoice;
     captured = null;
     setPromptEvent(null);
-    setMode(choice.outcome === "accepted" ? "hidden" : "waiting");
+    if (choice.outcome === "accepted") {
+      setMode("hidden");
+      return;
+    }
+    setMode(isIos() ? "ios" : "waiting");
   }
 
+  const ios = mode === "ios";
+
   return (
-    <>
+    <section className={styles.installBanner} aria-labelledby={titleId}>
+      <div className={styles.installCopy}>
+        <h2 id={titleId} className={styles.installHeading}>
+          {it.leagueInstallTitle}
+        </h2>
+        <p className={styles.installLead}>{it.leagueInstallLead}</p>
+      </div>
       <div className={styles.installActions}>
-        <Button type="button" variant="secondary" icon="save" onClick={() => void install()}>
+        <Button type="button" icon="save" onClick={() => void install()}>
           {it.leagueInstallButton}
         </Button>
         <Button type="button" variant="quiet" onClick={dismiss}>
           {it.leagueInstallDismiss}
         </Button>
       </div>
-      <dialog ref={dialogRef} className={styles.installDialog} aria-labelledby={titleId}>
-        <h2 id={titleId} className={styles.installTitle}>
+      <dialog ref={dialogRef} className={styles.installDialog} aria-labelledby={`${titleId}-steps`}>
+        <h2 id={`${titleId}-steps`} className={styles.installDialogTitle}>
           {it.leagueInstallIosTitle}
         </h2>
-        <ol className={styles.installSteps}>
-          <li>{it.leagueInstallIosShare}</li>
-          <li>{it.leagueInstallIosAdd}</li>
-        </ol>
-        <div className={styles.actions}>
+        {ios ? (
+          <ol className={styles.installSteps}>
+            <li>{it.leagueInstallIosShare}</li>
+            <li>{it.leagueInstallIosAdd}</li>
+          </ol>
+        ) : (
+          <p className={styles.installLead}>{it.leagueInstallDesktopHint}</p>
+        )}
+        <div className={styles.installActions}>
           <Button type="button" variant="secondary" onClick={() => dialogRef.current?.close()}>
             {it.leagueInstallClose}
           </Button>
         </div>
       </dialog>
-    </>
+    </section>
   );
 }

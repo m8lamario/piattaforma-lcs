@@ -15,7 +15,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["unpdf", "@modelcontextprotocol/server"],
   experimental: {
     staleTimes: {
-      dynamic: 30,
+      // Pagine autenticate: niente payload client riusato dopo il login (altrimenti /lega resta quello di prima del cookie, fino al reload).
+      dynamic: 0,
     },
     serverActions: {
       bodySizeLimit: UPLOAD_ACTION_BODY_LIMIT_BYTES,

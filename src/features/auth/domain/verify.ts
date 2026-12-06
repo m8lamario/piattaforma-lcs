@@ -88,6 +88,19 @@ export function pathAfterEmailVerification(nextPath: string | null | undefined) 
   return next;
 }
 
+/** Supervisore: il primo ingresso è /lega, senza il salto da /area che il router tiene in cache. */
+export function landingPathForRoles(requested: string, roles: readonly string[]) {
+  const path = safeInternalPath(requested);
+  if (!roles.includes("LEAGUE_SUPERVISOR")) return path;
+  const foreign =
+    path === "/area" ||
+    path.startsWith("/area/") ||
+    path.startsWith("/admin") ||
+    path.startsWith("/squadra") ||
+    path.startsWith("/media");
+  return foreign ? "/lega" : path;
+}
+
 export function normalizeAccountEmail(email: string) {
   return email.trim().toLowerCase();
 }

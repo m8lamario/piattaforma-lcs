@@ -27,6 +27,7 @@ import {
 import {
   emailVerificationPath,
   normalizeEmailVerifyCode,
+  landingPathForRoles,
   pathAfterEmailVerification,
   safeInternalPath,
 } from "@/features/auth/domain/verify";
@@ -63,15 +64,24 @@ export async function loginAction(_prev: ActionFailure | undefined, formData: Fo
     return fail("AUTH_RATE_LIMITED");
   }
 
-  const redirectTo = safeInternalPath(String(formData.get("next") ?? "/area"));
+  const requested = safeInternalPath(String(formData.get("next") ?? "/area"));
   const account = await prisma.user.findUnique({
     where: { email: parsed.data.email.toLowerCase() },
-    select: { emailVerified: true, passwordHash: true, lifecycleStatus: true },
+    select: {
+      emailVerified: true,
+      passwordHash: true,
+      lifecycleStatus: true,
+      roles: { select: { role: true } },
+    },
   });
+  const home = landingPathForRoles(
+    requested,
+    account?.roles.map((role) => role.role) ?? [],
+  );
   const destination =
     account?.passwordHash && account.lifecycleStatus === "ACTIVE" && !account.emailVerified
-      ? emailVerificationPath(redirectTo)
-      : redirectTo;
+      ? emailVerificationPath(home)
+      : home;
 
   try {
     await signIn("credentials", {
@@ -273,10 +283,14 @@ export async function verifyEmailCodeAction(
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, email: true, emailVerified: true },
+    select: { id: true, email: true, emailVerified: true, roles: { select: { role: true } } },
   });
   if (!user) return fail("AUTH_ACCOUNT_MISSING");
-  if (user.emailVerified) redirect(destination);
+  const home = landingPathForRoles(
+    destination,
+    user.roles.map((role) => role.role),
+  );
+  if (user.emailVerified) redirect(home);
 
   const confirmed = await confirmEmailVerificationCode({
     userId: user.id,
@@ -295,7 +309,7 @@ export async function verifyEmailCodeAction(
     entityType: "User",
     entityId: confirmed.userId,
   });
-  redirect(destination);
+  redirect(home);
 }
 
 export async function resendEmailVerificationAction(): Promise<

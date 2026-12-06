@@ -36,8 +36,7 @@ export default async function LeagueOverviewPage() {
         title={title}
         description={it.leagueOverviewHelp}
         actions={
-          <div className={styles.actions}>
-            <InstallAppButton />
+          <div className={styles.headerActions}>
             <ButtonLink href="/lega/export/riepilogo" variant="secondary" icon="download">
               {it.leagueExportSummary}
             </ButtonLink>
@@ -47,6 +46,7 @@ export default async function LeagueOverviewPage() {
           </div>
         }
       />
+      <InstallAppButton />
       <LeagueStats overview={workspace.overview} />
       {workspace.schools.length === 0 ? (
         <EmptyState icon="org" title={it.leagueEmptySchools}>
