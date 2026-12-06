@@ -158,7 +158,7 @@ Default foundation (documentato, modificabile):
 
 Magic link e OAuth: non in M0; vedi OPEN_DECISIONS.
 
-L’account giocatore si crea **solo** dal link stabile della squadra (`/iscrizione/[registrationToken]`). Non esiste `/register` aperto per i giocatori. Il primo rappresentante di una scuola nuova entra da `SchoolRegistrationRequest` (approvazione `admin:manage`, poi `/attiva-account/[token]` senza password in email). `StaffInvite` resta l’ingresso di un ulteriore rappresentante su una squadra già creata. Reset password usa `VerificationToken` con identifier `password-reset:{email}`.
+L’account giocatore si crea **solo** dal link stabile della squadra (`/iscrizione/[registrationToken]`). Non esiste `/register` aperto per i giocatori. Il primo rappresentante di una scuola nuova entra da `SchoolRegistrationRequest` (approvazione `admin:manage` o `school_access:review` sull’edizione, poi `/attiva-account/[token]` senza password in email). `StaffInvite` resta l’ingresso di un ulteriore rappresentante su una squadra già creata. Reset password usa `VerificationToken` con identifier `password-reset:{email}`.
 
 ## 8. Dati estendibili del profilo
 
@@ -166,11 +166,13 @@ Decisione: colonne tipizzate per i campi noti + `metadata Json` per extra non an
 
 Non si introduce un EAV `PlayerProfileField` in M0: troppa complessità per campi non definiti. Se l’organizzazione introdurrà molti campi dinamici per edizione, si rivaluta in OPEN_DECISIONS.
 
-## 9. PWA / mobile futuro
+## 9. Installazione sul dispositivo
 
-- Domain e authz indipendenti da `window` e dai componenti.
-- API route o server actions come unico ingresso mutativo.
-- Nessun service worker in M0.
+- Manifest (`app/manifest.ts`) e service worker (`public/sw.js`) servono a proporre, dalla dashboard `/lega`, il salvataggio dell’hub tra le app del dispositivo.
+- `start_url` è `/area`: il supervisore arriva a `/lega`.
+- Il service worker registra un listener `fetch` e non usa la Cache API. Le richieste, incluse quelle autenticate, restano in rete.
+- Su Chrome, Edge e Android il pulsante usa `beforeinstallprompt`. Su Safari iOS il pulsante spiega Condividi → Aggiungi a Home.
+- Domain e authz restano indipendenti da `window`. Le mutazioni passano dalle server action.
 
 ## 10. Logging ed errori
 
@@ -213,8 +215,8 @@ Principio cardine:
 | ADR-024 | Gate wizard sequenziale solo su `PERSONAL_DATA` `todo`; gli altri passi visibili sono apribili; `APPROVED` resta proiezione di tutte le evidenze required |
 | ADR-025 | Team appartiene a una Edition. Registration e Payment non possono citare un’altra Edition: FK composta `(teamId, editionId)` e, per il pagamento individuale, `(registrationId, editionId)`. `UserRole` non ha `editionId`. `Competition.parentId` non è un’edizione. |
 | ADR-026 | Email secondaria: `EmailMessage` / `EmailEvent` / override template; adapter restituisce `providerMessageId`; tracking aperture spendibile; campagna su nuova versione legale solo da azione admin confermata |
-| ADR-027 | Richiesta pubblica scuola (`SchoolRegistrationRequest`) → approvazione `admin:manage` → User senza password + token di attivazione hashato; `StaffInvite` non copre la scuola assente |
-| ADR-028 | Supervisore di lega: ruolo `LEAGUE_SUPERVISOR`, scope su `LeagueSupervisor.editionId` (una Edition), area `/lega` in sola lettura. `league:read` richiede `resource.editionId` dal record server-side. Nessun file medico. Account esclusivo, invito con token hashato. |
+| ADR-027 | Richiesta pubblica scuola (`SchoolRegistrationRequest`) → approvazione `admin:manage` oppure `school_access:review` sull’edizione → User senza password + token di attivazione hashato; `StaffInvite` non copre la scuola assente |
+| ADR-028 | Supervisore di lega: ruolo `LEAGUE_SUPERVISOR`, scope su `LeagueSupervisor.editionId` (una Edition), area `/lega`. `league:read` e `school_access:review` richiedono `resource.editionId` dal record server-side. Può approvare o rifiutare le richieste di accesso della propria edizione. Nessun file medico, nessun pagamento, nessuna modifica di rosa. Account esclusivo, invito con token hashato. |
 
 ## 12. Nota audit M0
 

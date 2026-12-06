@@ -1,5 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  approveSchoolAccessAction,
+  rejectSchoolAccessAction,
+  resendSchoolAccessActivationAction,
+} from "@/features/school-access/actions";
 import { getSchoolAccessRequest } from "@/features/school-access/data/requests";
 import { AdminRequestActions } from "@/features/school-access/ui/AdminRequestActions";
 import { AdminFrame } from "@/features/admin/ui/AdminFrame";
@@ -119,7 +124,14 @@ export default async function AdminSchoolRequestDetailPage({ params }: Props) {
 
         <aside className={styles.colSide}>
           <div className={styles.sideCard}>
-            <AdminRequestActions id={request.id} status={request.status} canResend={canResend} />
+            <AdminRequestActions
+              id={request.id}
+              status={request.status}
+              canResend={canResend}
+              approve={approveSchoolAccessAction}
+              reject={rejectSchoolAccessAction}
+              resend={resendSchoolAccessActivationAction}
+            />
           </div>
         </aside>
       </div>

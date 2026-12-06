@@ -132,6 +132,10 @@ export function authorize(
       return isLeagueSupervisorFor(actor, resource.editionId)
         ? { allow: true }
         : deny("Non puoi vedere questa lega.");
+    case "school_access:review":
+      return isLeagueSupervisorFor(actor, resource.editionId)
+        ? { allow: true }
+        : deny("Non puoi decidere le richieste di questa edizione.");
     case "media:verify":
       return canMediaVerify(actor, resource.competitionId)
         ? { allow: true }

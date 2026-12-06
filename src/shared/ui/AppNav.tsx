@@ -13,6 +13,8 @@ export type AppNavCopy = {
   navOverview: string;
   navLeagueSchools: string;
   navLeaguePlayers: string;
+  navLeagueRequests: string;
+  leaguePendingBadge: string;
   navMedia: string;
   navMediaShort: string;
   navArea: string;
@@ -42,6 +44,7 @@ type NavItem = {
   short: string;
   icon: IconName;
   badge?: number;
+  badgeLabel?: string;
   children?: { href: string; label: string }[];
 };
 
@@ -59,6 +62,7 @@ type Props = {
   showArea?: boolean;
   showLeague?: boolean;
   unreadCount?: number;
+  leaguePendingCount?: number;
 };
 
 const TAB_LIMIT = 5;
@@ -105,12 +109,21 @@ function buildItems({
   showArea,
   showLeague,
   unreadCount,
+  leaguePendingCount,
 }: Omit<Props, "brandHref" | "email">): NavItem[] {
   if (showLeague) {
     return [
       { href: "/lega", label: copy.navOverview, short: copy.navOverview, icon: "area" },
       { href: "/lega/scuole", label: copy.navLeagueSchools, short: copy.navLeagueSchools, icon: "org" },
       { href: "/lega/giocatori", label: copy.navLeaguePlayers, short: copy.navLeaguePlayers, icon: "users" },
+      {
+        href: "/lega/richieste",
+        label: copy.navLeagueRequests,
+        short: copy.navLeagueRequests,
+        icon: "inbox",
+        badge: leaguePendingCount,
+        badgeLabel: copy.leaguePendingBadge,
+      },
     ];
   }
   return [
@@ -197,7 +210,7 @@ function NavList({
             >
               <Icon name={item.icon} size={20} />
               <span className={styles.navLabel}>{item.label}</span>
-              <Badge count={item.badge} unreadLabel={unreadLabel} />
+              <Badge count={item.badge} unreadLabel={item.badgeLabel ?? unreadLabel} />
             </NavLink>
             {item.children?.length ? (
               <ul className={styles.navChildren}>
@@ -326,7 +339,9 @@ export function AppNav({ copy, brandHref, email, ...flags }: Props) {
                   {item.badge ? <span className={styles.tabBadge} aria-hidden="true">{item.badge > 9 ? "9+" : item.badge}</span> : null}
                 </span>
                 <span className={styles.tabLabel}>{item.short}</span>
-                {item.badge ? <span className="srOnly">{`${copy.unreadBadge}: ${item.badge}`}</span> : null}
+                {item.badge ? (
+                  <span className="srOnly">{`${item.badgeLabel ?? copy.unreadBadge}: ${item.badge}`}</span>
+                ) : null}
               </NavLink>
             );
           })}

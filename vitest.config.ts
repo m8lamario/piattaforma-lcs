@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // Remote Neon (local .env) can exceed the default 5s under parallel load; CI uses local Postgres.
+    testTimeout: 30_000,
   },
   resolve: {
     alias: {

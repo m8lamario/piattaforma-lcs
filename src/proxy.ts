@@ -55,6 +55,16 @@ export async function proxy(request: NextRequest) {
   const hasSessionCookie = request.cookies.getAll().some((cookie) => isAuthSessionCookieName(cookie.name));
   const session = needsAuth || hasSessionCookie ? await auth() : null;
 
+  if (pathname === "/sw.js") {
+    const swResponse = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    swResponse.headers.set("Content-Security-Policy", csp(nonce));
+    swResponse.headers.set("Cache-Control", "no-cache");
+    swResponse.headers.set("Service-Worker-Allowed", "/");
+    return swResponse;
+  }
+
   if (pathname === "/api/documents/file") {
     const fileResponse = NextResponse.next({
       request: { headers: requestHeaders },

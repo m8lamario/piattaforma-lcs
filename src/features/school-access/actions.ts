@@ -14,12 +14,14 @@ import {
   createSchoolAccessRequest,
   findSchoolAccessByActivationToken,
   getSchoolAccessRequest,
+  getSchoolAccessRequestForEdition,
   inspectSchoolAccessActivation,
   issueActivationToken,
   rejectSchoolAccessRequest,
 } from "@/features/school-access/data/requests";
 import {
   dispatchSchoolAccessActivationEmail,
+  notifyLeagueSupervisorsOfSchoolAccessRequest,
   notifyStaffOfSchoolAccessRequest,
 } from "@/features/school-access/data/notify";
 import { persistSchoolAccessCookie, readSchoolAccessCookieRequestId } from "@/features/school-access/data/cookie";
@@ -50,6 +52,21 @@ async function requireAdminActor() {
   const actor = await getActorByUserId(session.user.id);
   if (!actor || !authorize(actor, "admin:manage").allow) redirect("/area");
   return { session, actor };
+}
+
+async function requireLeagueReview(id: string) {
+  const denied = await viewWriteDenial();
+  if (denied) return { ok: false as const, failure: denied };
+  const session = await auth();
+  if (!session?.user?.id) redirect("/accedi?next=/lega/richieste");
+  const actor = await getActorByUserId(session.user.id);
+  const editionId = actor?.leagueEditionId;
+  if (!actor || !editionId || !authorize(actor, "school_access:review", { editionId }).allow) {
+    redirect("/lega");
+  }
+  const request = id ? await getSchoolAccessRequestForEdition(id, editionId) : null;
+  if (!request) return { ok: false as const, failure: fail("SCHOOL_ACCESS_NOT_FOUND") };
+  return { ok: true as const, session, editionId };
 }
 
 export async function submitSchoolAccessAction(_prev: ActionFailure | undefined, formData: FormData) {
@@ -91,6 +108,13 @@ export async function submitSchoolAccessAction(_prev: ActionFailure | undefined,
   await persistSchoolAccessCookie(created.request.id);
   await notifyStaffOfSchoolAccessRequest({
     requestId: created.request.id,
+    schoolName: parsed.data.schoolName,
+    city: parsed.data.city,
+    origin,
+  });
+  await notifyLeagueSupervisorsOfSchoolAccessRequest({
+    requestId: created.request.id,
+    editionId: parsed.data.editionId,
     schoolName: parsed.data.schoolName,
     city: parsed.data.city,
     origin,
@@ -213,6 +237,139 @@ export async function resendSchoolAccessActivationAction(_prev: ActionFailure | 
     entityId: result.request.id,
   });
   revalidatePath(`/admin/richieste/${id}`);
+  return {};
+}
+
+function revalidateLeagueRequest(id: string) {
+  revalidatePath("/lega");
+  revalidatePath("/lega/richieste");
+  revalidatePath(`/lega/richieste/${id}`);
+  revalidatePath("/lega/scuole");
+  revalidatePath("/admin/richieste");
+  revalidatePath(`/admin/richieste/${id}`);
+  revalidatePath("/admin/squadre");
+}
+
+export async function approveLeagueSchoolAccessAction(_prev: ActionFailure | undefined, formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const gate = await requireLeagueReview(id);
+  if (!gate.ok) return gate.failure;
+
+  const origin = appOrigin();
+  const result = await approveSchoolAccessRequest({
+    id,
+    reviewedByUserId: gate.session.user.id,
+    origin,
+  });
+  if (!result.ok) return fail(result.code);
+
+  await dispatchSchoolAccessActivationEmail({
+    request: result.request,
+    activateUrl: result.activateUrl,
+    expiresAt: result.expiresAt,
+    actorUserId: gate.session.user.id,
+  });
+  const trace = await userAgentAndIp();
+  await writeAuditLog({
+    actorUserId: gate.session.user.id,
+    action: "SCHOOL_ACCESS_APPROVE",
+    entityType: "SchoolRegistrationRequest",
+    entityId: result.request.id,
+    metadata: { schoolName: result.request.schoolName, editionId: gate.editionId },
+    ...trace,
+  });
+  revalidateLeagueRequest(id);
+  redirect(`/lega/richieste/${id}`);
+}
+
+export async function rejectLeagueSchoolAccessAction(_prev: ActionFailure | undefined, formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const gate = await requireLeagueReview(id);
+  if (!gate.ok) return gate.failure;
+
+  const parsed = rejectSchoolAccessSchema.safeParse({
+    id,
+    rejectionReason: formData.get("rejectionReason") ?? "",
+  });
+  if (!parsed.success) return failValidation(parsed.error.issues[0]?.message);
+
+  const result = await rejectSchoolAccessRequest({
+    id: parsed.data.id,
+    reviewedByUserId: gate.session.user.id,
+    rejectionReason: parsed.data.rejectionReason,
+  });
+  if (!result.ok) return fail(result.code);
+
+  await dispatchOutboundEmail({
+    idempotencyKey: `school-access:${result.request.id}:rejected`,
+    purpose: "SCHOOL_ACCESS_REJECTED",
+    templateKey: "SCHOOL_ACCESS_REJECTED",
+    to: result.request.email,
+    recipientKind: "USER",
+    variables: {
+      nome: result.request.firstName,
+      firstName: result.request.firstName,
+      schoolName: result.request.schoolName,
+      summary: result.request.rejectionReason ?? it.emailSchoolAccessRejectedFallback,
+    },
+    sourceEntityType: "SchoolRegistrationRequest",
+    sourceEntityId: result.request.id,
+    actorUserId: gate.session.user.id,
+  });
+  const trace = await userAgentAndIp();
+  await writeAuditLog({
+    actorUserId: gate.session.user.id,
+    action: "SCHOOL_ACCESS_REJECT",
+    entityType: "SchoolRegistrationRequest",
+    entityId: result.request.id,
+    metadata: { editionId: gate.editionId },
+    ...trace,
+  });
+  revalidateLeagueRequest(parsed.data.id);
+  redirect(`/lega/richieste/${parsed.data.id}`);
+}
+
+export async function resendLeagueSchoolAccessActivationAction(
+  _prev: ActionFailure | undefined,
+  formData: FormData,
+) {
+  const id = String(formData.get("id") ?? "");
+  const gate = await requireLeagueReview(id);
+  if (!gate.ok) return gate.failure;
+
+  const rateKey = await clientKey(`school-access-resend:${gate.session.user.id}`);
+  if (!(await consumeRateLimit(rateKey, RATE_LIMITS.emailSend.limit, RATE_LIMITS.emailSend.windowMs))) {
+    return fail("SCHOOL_ACCESS_RATE_LIMITED");
+  }
+
+  const result = await issueActivationToken({ id, origin: appOrigin() });
+  if (!result.ok) return fail(result.code);
+
+  await dispatchOutboundEmail({
+    idempotencyKey: `school-access:${result.request.id}:resend:${result.expiresAt.getTime()}`,
+    purpose: "SCHOOL_ACCESS_APPROVED",
+    templateKey: "SCHOOL_ACCESS_APPROVED",
+    to: result.request.email,
+    recipientKind: "USER",
+    variables: {
+      nome: result.request.firstName,
+      firstName: result.request.firstName,
+      schoolName: result.request.schoolName,
+      activateUrl: result.activateUrl,
+      scadenza: formatExpiry(result.expiresAt),
+    },
+    sourceEntityType: "SchoolRegistrationRequest",
+    sourceEntityId: result.request.id,
+    actorUserId: gate.session.user.id,
+  });
+  await writeAuditLog({
+    actorUserId: gate.session.user.id,
+    action: "SCHOOL_ACCESS_RESEND",
+    entityType: "SchoolRegistrationRequest",
+    entityId: result.request.id,
+    metadata: { editionId: gate.editionId },
+  });
+  revalidateLeagueRequest(id);
   return {};
 }
 

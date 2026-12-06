@@ -15,12 +15,15 @@ type Props = {
   id: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
   canResend: boolean;
+  approve: typeof approveSchoolAccessAction;
+  reject: typeof rejectSchoolAccessAction;
+  resend: typeof resendSchoolAccessActivationAction;
 };
 
-export function AdminRequestActions({ id, status, canResend }: Props) {
-  const [approveState, approveAction] = useActionState(approveSchoolAccessAction, undefined);
-  const [rejectState, rejectAction] = useActionState(rejectSchoolAccessAction, undefined);
-  const [resendState, resendAction] = useActionState(resendSchoolAccessActivationAction, undefined);
+export function AdminRequestActions({ id, status, canResend, approve, reject, resend }: Props) {
+  const [approveState, approveAction] = useActionState(approve, undefined);
+  const [rejectState, rejectAction] = useActionState(reject, undefined);
+  const [resendState, resendAction] = useActionState(resend, undefined);
 
   return (
     <div className={fields.form}>

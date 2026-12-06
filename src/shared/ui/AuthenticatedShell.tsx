@@ -38,6 +38,7 @@ export async function AuthenticatedShell({ children }: Props) {
       showArea={shell.showArea}
       showLeague={shell.showLeague}
       unreadCount={shell.unreadCount}
+      leaguePendingCount={shell.leaguePendingCount}
     >
       {children}
     </AppShell>

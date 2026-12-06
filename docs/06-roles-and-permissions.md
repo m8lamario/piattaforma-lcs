@@ -110,7 +110,8 @@ type Action =
   | "media:verify"
   | "user:view_as"
   | "league:read"
-  | "league:manage";
+  | "league:manage"
+  | "school_access:review";
 
 function authorize(actor: Actor, action: Action, resource: Resource): Decision
 ```
@@ -120,7 +121,7 @@ Nessun bypass `if (role === SUPER_ADMIN) return true` sparso nelle pagine: il su
 ## 6. Privilege escalation
 
 - Un player non può auto-assegnarsi TEAM_REPRESENTATIVE (solo `StaffInvite`, approvazione di `SchoolRegistrationRequest` da Org/Super Admin, o Super Admin).
-- Il form `/richiedi-accesso` non concede ruoli. Approvare o rifiutare richiede `admin:manage`. Il richiedente non può auto-approvarsi né ricevere `ORGANIZATION_ADMIN` / `SUPER_ADMIN`.
+- Il form `/richiedi-accesso` non concede ruoli. Approvare o rifiutare richiede `admin:manage`, oppure `school_access:review` se la richiesta appartiene all’edizione del supervisore attivo. Il richiedente non può auto-approvarsi né ricevere `ORGANIZATION_ADMIN` / `SUPER_ADMIN`.
 - Il codice invito giocatore non concede admin né ruolo rappresentante.
 - Le API admin vivono sotto `/admin` **e** sotto check ruolo, entrambi necessari.
 - `staff:invite` e `admin:manage` per Org/Super Admin; `platform:admin`, `user:delete`, `user:anonymize`, `email:compose`, `media:manage`, `fee:manage`, `payment:record_transfer`, `document:upload_for_player` solo Super Admin. `fee:manage` crea e modifica le quote di edizione e di squadra. `payment:record_transfer` registra un bonifico di squadra. `document:upload_for_player` carica il certificato sulla scheda giocatore e lo chiude come `APPROVED`.
@@ -131,5 +132,6 @@ Nessun bypass `if (role === SUPER_ADMIN) return true` sparso nelle pagine: il su
 - `team:remove_player` scoped a `teamId`: il rappresentante non tocca altre squadre né account altrui. Con `Team.rosterConfirmedAt` valorizzato il server rifiuta anagrafica e taglia del giocatore, contatti genitore collegati, numero/ruolo in rosa, ritiro/rimozione giocatore e nuove iscrizioni/inviti giocatore (`TEAM_ROSTER_LOCKED`). Restano aperti certificato (upload, sostituzione, `document:upload_for_player`), staff, allenatore, consensi facoltativi e quota di squadra. Riapertura solo `platform:admin`.
 - `audit:delete` è sempre deny, Super Admin compreso: i log non si cancellano da prodotto.
 - `user:view_as` solo Super Admin. Apre l’interfaccia dell’account scelto senza sostituire la sessione Auth.js e senza usare la password dell’utente. Ogni scrittura Prisma è rifiutata. Il file medico resta su `document:read_file` dell’amministratore, non del soggetto visualizzato. Org Admin e revisore non ricevono il permesso.
-- `league:read` solo se `resource.editionId` arriva dal record caricato e coincide con `LeagueSupervisor.editionId` dell’account ACTIVE e attivato. Senza quell’id l’accesso è negato. Non riceve `admin:manage`, `registration:read`, `document:read_status`, `document:read_file` né azioni di scrittura. Fuori dalla propria edizione: 404 uniforme.
+- `league:read` solo se `resource.editionId` arriva dal record caricato e coincide con `LeagueSupervisor.editionId` dell’account ACTIVE e attivato. Senza quell’id l’accesso è negato. Non riceve `admin:manage`, `registration:read`, `document:read_status`, `document:read_file`. Fuori dalla propria edizione: 404 uniforme. Rose, pagamenti e documenti restano in consultazione.
+- `school_access:review` con lo stesso vincolo di edizione. Consente di elencare, approvare, rifiutare e reinviare l’attivazione delle `SchoolRegistrationRequest` di quell’edizione. Un id di un’altra edizione è non trovato. Lo staff nazionale continua a decidere tutte le richieste con `admin:manage`.
 - `league:manage` per Org Admin e Super Admin: invito, associazione all’edizione, sospensione (cancella le sessioni), riattivazione. Il supervisore non crea altri supervisori e non cambia la propria edizione.
