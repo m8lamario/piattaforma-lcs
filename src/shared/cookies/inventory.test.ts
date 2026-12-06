@@ -142,6 +142,7 @@ describe("inventario cookie", () => {
       const sessionStores = [
         "features/consents/ui/privacyDraft.ts",
         "features/teams/ui/representativeFlow.ts",
+        "features/league/ui/InstallAppButton.tsx",
       ];
       if (sessionStores.some((allowed) => relative.endsWith(allowed))) {
         expect(src).toContain("sessionstorage");

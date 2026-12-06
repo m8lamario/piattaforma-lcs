@@ -32,7 +32,7 @@ function isIos() {
 }
 
 function shouldOfferInstall() {
-  return !isStandalone() && window.localStorage.getItem(DISMISS_KEY) !== "1";
+  return !isStandalone() && window.sessionStorage.getItem(DISMISS_KEY) !== "1";
 }
 
 if (typeof window !== "undefined") {
@@ -82,7 +82,7 @@ export function InstallAppButton() {
   if (mode !== "install" && mode !== "ios") return null;
 
   function dismiss() {
-    window.localStorage.setItem(DISMISS_KEY, "1");
+    window.sessionStorage.setItem(DISMISS_KEY, "1");
     dialogRef.current?.close();
     setMode("hidden");
     setPromptEvent(null);
