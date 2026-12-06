@@ -11,6 +11,7 @@ import {
   maskEmailAddress,
   normalizeAccountEmail,
   normalizeEmailVerifyCode,
+  landingPathForRoles,
   pathAfterEmailVerification,
   safeInternalPath,
 } from "./verify";
@@ -71,6 +72,10 @@ describe("codice di verifica email", () => {
     expect(pathAfterEmailVerification("/squadra")).toBe("/squadra");
     expect(pathAfterEmailVerification("/verifica-email?next=%2Farea")).toBe("/area");
     expect(pathAfterEmailVerification(null)).toBe("/area");
+    expect(landingPathForRoles("/area", ["LEAGUE_SUPERVISOR"])).toBe("/lega");
+    expect(landingPathForRoles("/admin/utenti", ["LEAGUE_SUPERVISOR"])).toBe("/lega");
+    expect(landingPathForRoles("/lega/scuole", ["LEAGUE_SUPERVISOR"])).toBe("/lega/scuole");
+    expect(landingPathForRoles("/area", ["TEAM_REPRESENTATIVE"])).toBe("/area");
   });
 
   it("consente il cambio email solo se l’account non è ancora verificato", () => {

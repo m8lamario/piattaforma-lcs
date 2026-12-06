@@ -169,8 +169,8 @@ Non si introduce un EAV `PlayerProfileField` in M0: troppa complessità per camp
 ## 9. Installazione sul dispositivo
 
 - Manifest (`app/manifest.ts`) e service worker (`public/sw.js`) servono a proporre, dalla dashboard `/lega`, il salvataggio dell’hub tra le app del dispositivo.
-- `start_url` è `/area`: il supervisore arriva a `/lega`.
-- Il service worker registra un listener `fetch` e non usa la Cache API. Le richieste, incluse quelle autenticate, restano in rete.
+- `start_url` è `/lega`: il salvataggio si propone solo al supervisore, e l’app installata apre la lega senza il salto da `/area`.
+- Il service worker registra un listener `fetch`, non usa la Cache API e non chiama `clients.claim()`. Le richieste, incluse quelle autenticate, restano in rete. La pagina che registra il worker non viene interrotta.
 - Su Chrome, Edge e Android il pulsante usa `beforeinstallprompt`. Su Safari iOS il pulsante spiega Condividi → Aggiungi a Home.
 - Domain e authz restano indipendenti da `window`. Le mutazioni passano dalle server action.
 
