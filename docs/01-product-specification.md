@@ -76,8 +76,9 @@ Il giocatore entra **solo con il link della propria squadra**, indica la propria
 ## 7.2 Capacità Supervisore di lega
 
 - Accedere a `/lega` dopo attivazione, sulla sola edizione assegnata.
-- Vedere scuole e giocatori `PLAYER` di quell’edizione, con stato iscrizione, stato medico sintetico e stato pagamento sintetico.
-- Esportare CSV delle stesse colonne. Non aprire file medici, recapiti dei giocatori, CF, tutori, importi o ricevute. Non modificare rose, pagamenti o documenti.
+- Vedere le scuole di quell’edizione. I conteggi di avanzamento restano sui giocatori `PLAYER`.
+- Vedere, in due elenchi distinti, i giocatori `PLAYER` e lo staff tecnico `STAFF`. Per i giocatori: stato iscrizione, stato medico sintetico e stato pagamento sintetico. Per lo staff: stato iscrizione e stato pagamento. Il certificato non è richiesto e non compare.
+- Esportare CSV delle stesse informazioni, con una colonna ruolo. Per lo staff la documentazione è «Non richiesto». Non aprire file medici, recapiti, CF, tutori, importi o ricevute. Non modificare rose, pagamenti o documenti.
 - Vedere le richieste di accesso scuola della propria edizione, con i recapiti del richiedente, e approvarle o rifiutarle. L’approvazione crea squadra e account rappresentante. Può reinviare il link di attivazione finché l’account non ha una password.
 - Salvare l’hub sul dispositivo dal pulsante in panoramica. L’app installata non conserva una copia offline dei dati.
 

@@ -44,7 +44,7 @@ Leonessa Cup e altri siti locali **non** vengono modificati da questo repository
 - **Medical Reviewer** — unico ruolo di piattaforma (oltre Super Admin) che apre e revisiona i file dei certificati, con audit di ogni accesso.
 - **Super Admin** — gestione completa della piattaforma, incluso il file medico quando necessario.
 - **Media Partner** — verifica le autorizzazioni foto/video/social dei giocatori delle competizioni assegnate. Non vede liberatorie complete, certificati, contatti o altri dati non necessari.
-- **League Supervisor** — monitora le iscrizioni delle scuole della propria edizione e decide le richieste di accesso di quella edizione (approva, rifiuta, reinvia l’attivazione). L’approvazione crea la squadra e l’account del rappresentante. Vede lo **stato** sintetico dei certificati, mai il file. Non modifica rose, pagamenti o documenti, e non vede altre edizioni.
+- **League Supervisor** — monitora le iscrizioni delle scuole della propria edizione e decide le richieste di accesso di quella edizione (approva, rifiuta, reinvia l’attivazione). L’approvazione crea la squadra e l’account del rappresentante. Vede giocatori e staff tecnico in elenchi distinti: per i giocatori lo **stato** sintetico dei certificati, mai il file; per lo staff stato di iscrizione e pagamento, senza certificato. Non modifica rose, pagamenti o documenti, e non vede altre edizioni.
 
 Ruolo previsto nel modello permessi, non nella UI v1: **Competition Organizer** (scope `competitionId`). Non riceve il file medico.
 

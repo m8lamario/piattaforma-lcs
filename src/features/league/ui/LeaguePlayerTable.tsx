@@ -33,9 +33,11 @@ function registrationTone(status: string) {
 export function LeaguePlayerTable({
   players,
   showSchool = true,
+  showMedical = true,
 }: {
   players: LeaguePlayerRecord[];
   showSchool?: boolean;
+  showMedical?: boolean;
 }) {
   return (
     <>
@@ -46,7 +48,7 @@ export function LeaguePlayerTable({
               <th>{it.firstName}</th>
               {showSchool ? <th>{it.leagueSchoolName}</th> : null}
               <th>{it.leagueFilterStatus}</th>
-              <th>{it.leagueFilterMedical}</th>
+              {showMedical ? <th>{it.leagueFilterMedical}</th> : null}
               <th>{it.leagueFilterPayment}</th>
               <th>{it.leagueCompletedAt}</th>
             </tr>
@@ -72,11 +74,13 @@ export function LeaguePlayerTable({
                     {leagueRegistrationLabel(player.registrationStatus)}
                   </StatusChip>
                 </td>
-                <td>
-                  <StatusChip tone={medicalTone(player.medicalStatus)}>
-                    {leagueMedicalLabel(player.medicalStatus)}
-                  </StatusChip>
-                </td>
+                {showMedical ? (
+                  <td>
+                    <StatusChip tone={medicalTone(player.medicalStatus)}>
+                      {leagueMedicalLabel(player.medicalStatus)}
+                    </StatusChip>
+                  </td>
+                ) : null}
                 <td>
                   <StatusChip tone={paymentTone(player.paymentStatus)}>
                     {leaguePaymentLabel(player.paymentStatus)}
@@ -101,7 +105,9 @@ export function LeaguePlayerTable({
             </div>
             {showSchool ? <p className={styles.cardMeta}>{player.schoolName}</p> : null}
             <div className={styles.counts}>
-              <StatusChip tone={medicalTone(player.medicalStatus)}>{leagueMedicalLabel(player.medicalStatus)}</StatusChip>
+              {showMedical ? (
+                <StatusChip tone={medicalTone(player.medicalStatus)}>{leagueMedicalLabel(player.medicalStatus)}</StatusChip>
+              ) : null}
               <StatusChip tone={paymentTone(player.paymentStatus)}>{leaguePaymentLabel(player.paymentStatus)}</StatusChip>
               <span className={styles.cardMeta}>{leagueCompletedAtLabel(player.completedAt)}</span>
             </div>

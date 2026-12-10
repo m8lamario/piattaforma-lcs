@@ -43,6 +43,27 @@
   align-items: end;
 }
 
+.lists {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.listSection {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.listHeading {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.listEmpty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
 .cards {
   display: grid;
   gap: var(--space-3);

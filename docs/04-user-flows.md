@@ -59,9 +59,9 @@ sequenceDiagram
   OA->>Sys: invita email nuova su una Edition
   Sys->>LS: email attiva account
   LS->>Sys: /attiva-supervisore/[token]
-  LS->>Sys: /lega scuole e giocatori
+  LS->>Sys: /lega scuole, giocatori e staff
   Sys->>Sys: where Team.editionId = assegnazione
-  Sys->>LS: stati sintetici, senza file
+  Sys->>LS: elenchi distinti, stati sintetici, senza file
   LS->>Sys: /lega/richieste della propria edizione
   LS->>Sys: approva o rifiuta
   Sys->>Sys: stessa creazione squadra e account del percorso staff

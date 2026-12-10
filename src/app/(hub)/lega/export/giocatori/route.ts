@@ -8,7 +8,9 @@ import {
   leagueMedicalLabel,
   leaguePaymentLabel,
   leagueRegistrationLabel,
+  leagueRoleLabel,
 } from "@/features/league/domain/copy";
+import { it } from "@/shared/i18n/it";
 import { writeAuditLog } from "@/shared/lib/audit";
 
 export async function GET(request: Request) {
@@ -16,9 +18,12 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const filters = parseLeaguePlayerFilters(Object.fromEntries(url.searchParams.entries()));
   const workspace = await listLeagueWorkspace(editionId, filters);
-  const csv = leaguePlayersToCsv(workspace.players, {
+  const rows = [...workspace.players, ...workspace.staff];
+  const csv = leaguePlayersToCsv(rows, {
+    role: leagueRoleLabel,
     status: leagueRegistrationLabel,
     medical: leagueMedicalLabel,
+    notRequired: it.leagueMedicalNotRequired,
     payment: leaguePaymentLabel,
     completedAt: leagueCompletedAtLabel,
   });
@@ -30,7 +35,7 @@ export async function GET(request: Request) {
     entityId: editionId,
     metadata: {
       kind: "giocatori",
-      count: workspace.players.length,
+      count: rows.length,
       q: filters.q ?? null,
       schoolId: filters.schoolId ?? null,
       status: filters.status ?? null,

@@ -1,5 +1,6 @@
 import { registrationStatusLabel } from "@/features/registrations/domain/statusCopy";
 import { it } from "@/shared/i18n/it";
+import type { ParticipantCategory } from "@/features/teams/domain/staff";
 import type { LeagueMedicalStatus, LeaguePaymentStatus, LeagueSchoolStatus } from "./status";
 
 const MEDICAL_COPY: Record<LeagueMedicalStatus, string> = {
@@ -22,6 +23,10 @@ const SCHOOL_COPY: Record<LeagueSchoolStatus, string> = {
   issues: it.leagueSchoolStatusIssues,
   empty: it.leagueSchoolStatusEmpty,
 };
+
+export function leagueRoleLabel(category: ParticipantCategory) {
+  return category === "STAFF" ? it.leagueRoleStaff : it.leagueRolePlayer;
+}
 
 export function leagueRegistrationLabel(status: string) {
   return registrationStatusLabel(status);
