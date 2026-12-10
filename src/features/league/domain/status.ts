@@ -1,5 +1,6 @@
 import { isMedicalExpired } from "@/features/documents/domain/retention";
 import { isPaymentCovered } from "@/features/registrations/domain/requirements";
+import type { ParticipantCategory } from "@/features/teams/domain/staff";
 
 export const LEAGUE_MEDICAL_STATUSES = ["none", "pending", "approved", "rejected", "expired"] as const;
 export type LeagueMedicalStatus = (typeof LEAGUE_MEDICAL_STATUSES)[number];
@@ -27,6 +28,7 @@ export type LeagueSort = (typeof LEAGUE_SORTS)[number];
 
 export type LeaguePlayerRecord = {
   registrationId: string;
+  category: ParticipantCategory;
   firstName: string;
   lastName: string;
   schoolId: string;
@@ -214,7 +216,7 @@ export function matchesLeaguePlayerFilters(row: LeaguePlayerRecord, filters: Lea
   }
   if (filters.schoolId && row.schoolId !== filters.schoolId) return false;
   if (filters.status && row.registrationStatus !== filters.status) return false;
-  if (filters.medical && row.medicalStatus !== filters.medical) return false;
+  if (filters.medical && row.category !== "STAFF" && row.medicalStatus !== filters.medical) return false;
   if (filters.payment && row.paymentStatus !== filters.payment) return false;
   return true;
 }
@@ -247,7 +249,7 @@ export function filterLeaguePlayers(rows: LeaguePlayerRecord[], filters: LeagueP
 export function leaguePlayersWhere(editionId: string) {
   return {
     editionId,
-    category: "PLAYER" as const,
+    category: { in: ["PLAYER", "STAFF"] as ParticipantCategory[] },
     status: { not: "REMOVED" as const },
   };
 }

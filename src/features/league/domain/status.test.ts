@@ -14,6 +14,7 @@ import {
 function player(overrides: Partial<LeaguePlayerRecord> = {}): LeaguePlayerRecord {
   return {
     registrationId: "r1",
+    category: "PLAYER",
     firstName: "Anna",
     lastName: "Bianchi",
     schoolId: "school-a",
@@ -131,9 +132,24 @@ describe("league status", () => {
   it("circoscrive le query all'edizione del server", () => {
     expect(leaguePlayersWhere("edition-a")).toEqual({
       editionId: "edition-a",
-      category: "PLAYER",
+      category: { in: ["PLAYER", "STAFF"] },
       status: { not: "REMOVED" },
     });
+  });
+
+  it("tiene lo staff visibile quando il filtro documentale riguarda solo i giocatori", () => {
+    const staff = player({
+      registrationId: "staff",
+      category: "STAFF",
+      firstName: "Marta",
+      lastName: "Neri",
+      medicalStatus: "none",
+    });
+    const pending = player({ registrationId: "pending", medicalStatus: "pending" });
+    expect(matchesLeaguePlayerFilters(staff, { medical: "approved" })).toBe(true);
+    expect(filterLeaguePlayers([pending, staff], { medical: "approved" }).map((row) => row.registrationId)).toEqual([
+      "staff",
+    ]);
   });
 
   it("conta panoramica senza i ritirati", () => {

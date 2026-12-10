@@ -7,7 +7,7 @@ import { parseLeaguePlayerFilters } from "@/features/league/schemas/filters";
 import { leagueFilterQuery } from "@/features/league/domain/query";
 import { LeagueFrame } from "@/features/league/ui/LeagueFrame";
 import { LeagueFilters } from "@/features/league/ui/LeagueFilters";
-import { LeaguePlayerTable } from "@/features/league/ui/LeaguePlayerTable";
+import { LeaguePeopleLists } from "@/features/league/ui/LeaguePeopleLists";
 import { it } from "@/shared/i18n/it";
 import styles from "@/features/league/ui/league.module.css";
 
@@ -35,12 +35,17 @@ export default async function LeaguePlayersPage({ searchParams }: Props) {
         }
       />
       <LeagueFilters action="/lega/giocatori" filters={filters} schools={workspace.schools} />
-      {workspace.players.length === 0 ? (
+      {workspace.players.length === 0 && workspace.staff.length === 0 ? (
         <EmptyState icon="users" title={it.leagueEmptyPlayers}>
           <p>{it.leaguePlayersHelp}</p>
         </EmptyState>
       ) : (
-        <LeaguePlayerTable players={workspace.players} />
+        <LeaguePeopleLists
+          players={workspace.players}
+          staff={workspace.staff}
+          playersEmpty={it.leagueEmptyPlayers}
+          staffEmpty={it.leagueEmptyStaff}
+        />
       )}
     </LeagueFrame>
   );

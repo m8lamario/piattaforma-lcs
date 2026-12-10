@@ -216,7 +216,7 @@ Principio cardine:
 | ADR-025 | Team appartiene a una Edition. Registration e Payment non possono citare un’altra Edition: FK composta `(teamId, editionId)` e, per il pagamento individuale, `(registrationId, editionId)`. `UserRole` non ha `editionId`. `Competition.parentId` non è un’edizione. |
 | ADR-026 | Email secondaria: `EmailMessage` / `EmailEvent` / override template; adapter restituisce `providerMessageId`; tracking aperture spendibile; campagna su nuova versione legale solo da azione admin confermata |
 | ADR-027 | Richiesta pubblica scuola (`SchoolRegistrationRequest`) → approvazione `admin:manage` oppure `school_access:review` sull’edizione → User senza password + token di attivazione hashato; `StaffInvite` non copre la scuola assente |
-| ADR-028 | Supervisore di lega: ruolo `LEAGUE_SUPERVISOR`, scope su `LeagueSupervisor.editionId` (una Edition), area `/lega`. `league:read` e `school_access:review` richiedono `resource.editionId` dal record server-side. Può approvare o rifiutare le richieste di accesso della propria edizione. Nessun file medico, nessun pagamento, nessuna modifica di rosa. Account esclusivo, invito con token hashato. |
+| ADR-028 | Supervisore di lega: ruolo `LEAGUE_SUPERVISOR`, scope su `LeagueSupervisor.editionId` (una Edition), area `/lega`. `league:read` e `school_access:review` richiedono `resource.editionId` dal record server-side. Può approvare o rifiutare le richieste di accesso della propria edizione. Consulta giocatori e staff tecnico in elenchi distinti, senza file medico e senza stato certificato per lo staff. Nessun pagamento, nessuna modifica di rosa. Account esclusivo, invito con token hashato. |
 
 ## 12. Nota audit M0
 

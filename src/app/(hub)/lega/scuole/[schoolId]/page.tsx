@@ -6,7 +6,7 @@ import { getLeagueSchool } from "@/features/league/data/overview";
 import { parseLeaguePlayerFilters } from "@/features/league/schemas/filters";
 import { LeagueFrame } from "@/features/league/ui/LeagueFrame";
 import { LeagueFilters } from "@/features/league/ui/LeagueFilters";
-import { LeaguePlayerTable } from "@/features/league/ui/LeaguePlayerTable";
+import { LeaguePeopleLists } from "@/features/league/ui/LeaguePeopleLists";
 import { leagueSchoolStatusLabel } from "@/features/league/domain/copy";
 import { it } from "@/shared/i18n/it";
 
@@ -36,12 +36,18 @@ export default async function LeagueSchoolDetailPage({ params, searchParams }: P
         schools={result.schools}
         hideSchool
       />
-      {result.players.length === 0 ? (
+      {result.players.length === 0 && result.staff.length === 0 ? (
         <EmptyState icon="users" title={it.leagueEmptySchoolPlayers}>
           <p>{it.leagueSchoolDetailHelp}</p>
         </EmptyState>
       ) : (
-        <LeaguePlayerTable players={result.players} showSchool={false} />
+        <LeaguePeopleLists
+          players={result.players}
+          staff={result.staff}
+          showSchool={false}
+          playersEmpty={it.leagueEmptyPlayers}
+          staffEmpty={it.leagueEmptyStaff}
+        />
       )}
     </LeagueFrame>
   );

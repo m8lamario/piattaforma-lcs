@@ -10,6 +10,7 @@ import {
   leagueMedicalLabel,
   leaguePaymentLabel,
   leagueRegistrationLabel,
+  leagueRoleLabel,
 } from "@/features/league/domain/copy";
 import { it } from "@/shared/i18n/it";
 import styles from "@/features/league/ui/league.module.css";
@@ -42,6 +43,10 @@ export default async function LeaguePlayerDetailPage({ params }: Props) {
           </div>
         ) : null}
         <div className={styles.detailRow}>
+          <span className={styles.detailLabel}>{it.leagueRole}</span>
+          <span>{leagueRoleLabel(player.category)}</span>
+        </div>
+        <div className={styles.detailRow}>
           <span className={styles.detailLabel}>{it.leagueFilterStatus}</span>
           <StatusChip tone={player.registrationStatus === "APPROVED" ? "complete" : "attention"}>
             {leagueRegistrationLabel(player.registrationStatus)}
@@ -49,9 +54,13 @@ export default async function LeaguePlayerDetailPage({ params }: Props) {
         </div>
         <div className={styles.detailRow}>
           <span className={styles.detailLabel}>{it.leagueFilterMedical}</span>
-          <StatusChip tone={player.medicalStatus === "approved" ? "complete" : "attention"}>
-            {leagueMedicalLabel(player.medicalStatus)}
-          </StatusChip>
+          {player.category === "STAFF" ? (
+            <span>{it.leagueMedicalNotRequired}</span>
+          ) : (
+            <StatusChip tone={player.medicalStatus === "approved" ? "complete" : "attention"}>
+              {leagueMedicalLabel(player.medicalStatus)}
+            </StatusChip>
+          )}
         </div>
         <div className={styles.detailRow}>
           <span className={styles.detailLabel}>{it.leagueFilterPayment}</span>

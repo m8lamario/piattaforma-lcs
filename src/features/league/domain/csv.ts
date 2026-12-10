@@ -9,6 +9,7 @@ import type {
 export const LEAGUE_PLAYERS_CSV_HEADERS = [
   "Nome",
   "Cognome",
+  "Ruolo",
   "Scuola",
   "Stato iscrizione",
   "Documentazione medica",
@@ -39,8 +40,10 @@ function csvTable(headers: readonly string[], rows: string[][]) {
 export function leaguePlayersToCsv(
   rows: LeaguePlayerRecord[],
   labels: {
+    role: (category: LeaguePlayerRecord["category"]) => string;
     status: (value: string) => string;
     medical: (value: LeagueMedicalStatus) => string;
+    notRequired: string;
     payment: (value: LeaguePaymentStatus) => string;
     completedAt: (value: string | null) => string;
   },
@@ -50,9 +53,10 @@ export function leaguePlayersToCsv(
     rows.map((row) => [
       row.firstName,
       row.lastName,
+      labels.role(row.category),
       row.schoolName,
       labels.status(row.registrationStatus),
-      labels.medical(row.medicalStatus),
+      row.category === "STAFF" ? labels.notRequired : labels.medical(row.medicalStatus),
       labels.payment(row.paymentStatus),
       labels.completedAt(row.completedAt),
     ]),

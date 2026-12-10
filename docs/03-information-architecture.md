@@ -82,8 +82,8 @@ Un utente può avere più ruoli (es. rappresentante che è anche giocatore). La 
 /lega                          panoramica edizione del supervisore
 /lega/scuole                   consultazione
 /lega/scuole/[schoolId]
-/lega/giocatori                consultazione
-/lega/giocatori/[registrationId]
+/lega/giocatori                consultazione: elenco giocatori e, a parte, elenco staff
+/lega/giocatori/[registrationId] scheda giocatore o staff (senza file)
 /lega/richieste                richieste di accesso della propria edizione
 /lega/richieste/[id]           approva, rifiuta, reinvia attivazione
 /lega/export/giocatori

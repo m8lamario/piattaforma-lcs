@@ -57,6 +57,7 @@ function toPlayerRecords(
     const medical = row.documents[0];
     return {
       registrationId: row.id,
+      category: row.category,
       firstName: row.playerProfile.firstName,
       lastName: row.playerProfile.lastName,
       schoolId: row.team.schoolId,
@@ -129,7 +130,9 @@ export async function listLeagueWorkspace(editionId: string, filters: LeaguePlay
     loadSucceededTeamPayments(editionId),
   ]);
   const paymentMode = edition?.paymentMode ?? "PLAYER";
-  const players = toPlayerRecords(registrations, paymentMode, teamPaid);
+  const people = toPlayerRecords(registrations, paymentMode, teamPaid);
+  const players = people.filter((person) => person.category === "PLAYER");
+  const staff = people.filter((person) => person.category === "STAFF");
   const schoolMap = new Map<string, { schoolId: string; schoolName: string; city: string; teamNames: Set<string>; players: LeaguePlayerRecord[] }>();
   for (const row of registrations) {
     const current = schoolMap.get(row.team.schoolId) ?? {
@@ -172,10 +175,12 @@ export async function listLeagueWorkspace(editionId: string, filters: LeaguePlay
     )
     .sort((a, b) => a.schoolName.localeCompare(b.schoolName, "it", { sensitivity: "base" }));
   const filteredPlayers = filterLeaguePlayers(players, filters);
+  const filteredStaff = filterLeaguePlayers(staff, filters);
   return {
     edition,
     schools,
     players: filteredPlayers,
+    staff: filteredStaff,
     allPlayers: players,
     overview: summarizeLeagueOverview(schools, players),
   };
@@ -220,7 +225,9 @@ export async function getLeagueSchool(
     await denyLeagueAccess(actorUserId, "School", schoolId, editionId);
     return null;
   }
-  const players = toPlayerRecords(registrations, edition?.paymentMode ?? "PLAYER", teamPaid);
+  const people = toPlayerRecords(registrations, edition?.paymentMode ?? "PLAYER", teamPaid);
+  const players = people.filter((person) => person.category === "PLAYER");
+  const staff = people.filter((person) => person.category === "STAFF");
   const teamNames = new Set<string>();
   for (const row of registrations) teamNames.add(row.team.name);
   for (const team of teams) teamNames.add(team.name);
@@ -239,10 +246,12 @@ export async function getLeagueSchool(
     players,
   );
   const filteredPlayers = filterLeaguePlayers(players, { ...filters, schoolId });
+  const filteredStaff = filterLeaguePlayers(staff, { ...filters, schoolId });
   return {
     edition,
     schools: [school],
     players: filteredPlayers,
+    staff: filteredStaff,
     allPlayers: players,
     overview: summarizeLeagueOverview([school], players),
     school,
@@ -273,6 +282,7 @@ export async function getLeaguePlayer(editionId: string, registrationId: string,
     ...toPlayerRecords([row], edition?.paymentMode ?? "PLAYER", teamPaid)[0]!,
     teamCountInSchool,
   };
+  const players = player.category === "PLAYER" ? [player] : [];
   const school = summarizeLeagueSchool(
     {
       schoolId: row.team.schoolId,
@@ -280,14 +290,15 @@ export async function getLeaguePlayer(editionId: string, registrationId: string,
       city: row.team.school.city ?? "",
       teamNames: [...new Set(schoolTeams.map((item) => item.team.name))],
     },
-    [player],
+    players,
   );
   return {
     edition,
     schools: [school],
-    players: [player],
-    allPlayers: [player],
-    overview: summarizeLeagueOverview([school], [player]),
+    players,
+    staff: player.category === "STAFF" ? [player] : [],
+    allPlayers: players,
+    overview: summarizeLeagueOverview([school], players),
     player,
     school,
   };

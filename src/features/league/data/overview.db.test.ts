@@ -21,7 +21,7 @@ describe.skipIf(!hasDatabase)("lettura supervisore di lega sul database", () => 
     await prisma.$disconnect();
   });
 
-  it("mostra solo i giocatori PLAYER dell'edizione assegnata, anche se la scuola è in due edizioni", async () => {
+  it("mostra giocatori e staff dell'edizione assegnata, anche se la scuola è in due edizioni", async () => {
     const prisma = await client();
     const { getLeaguePlayer, getLeagueSchool, listLeagueWorkspace } = await import("./overview");
     const suffix = randomBytes(4).toString("hex");
@@ -116,13 +116,25 @@ describe.skipIf(!hasDatabase)("lettura supervisore di lega sul database", () => 
     try {
       const workspace = await listLeagueWorkspace(editionA.id);
       expect(workspace.players.map((row) => row.registrationId)).toEqual([inScope.registration.id]);
+      expect(workspace.staff.map((row) => row.registrationId)).toEqual([staff.registration.id]);
+      expect(workspace.players.map((row) => row.category)).toEqual(["PLAYER"]);
+      expect(workspace.staff.map((row) => row.category)).toEqual(["STAFF"]);
+      expect(workspace.overview.playerCount).toBe(1);
       expect(workspace.players.map((row) => row.registrationId)).not.toContain(outOfScope.registration.id);
-      expect(workspace.players.map((row) => row.registrationId)).not.toContain(staff.registration.id);
+      expect(workspace.staff.map((row) => row.registrationId)).not.toContain(outOfScope.registration.id);
       expect(leaksForbidden(workspace.players)).toEqual([]);
+      expect(leaksForbidden(workspace.staff)).toEqual([]);
 
       const schoolPage = await getLeagueSchool(editionA.id, school.id, actor.id);
       expect(schoolPage?.players.map((row) => row.registrationId)).toEqual([inScope.registration.id]);
+      expect(schoolPage?.staff.map((row) => row.registrationId)).toEqual([staff.registration.id]);
+      expect(schoolPage?.school.playerCount).toBe(1);
       expect(leaksForbidden(schoolPage?.players)).toEqual([]);
+      expect(leaksForbidden(schoolPage?.staff)).toEqual([]);
+
+      const staffPage = await getLeaguePlayer(editionA.id, staff.registration.id, actor.id);
+      expect(staffPage?.player.category).toBe("STAFF");
+      expect(leaksForbidden(staffPage?.player)).toEqual([]);
 
       const otherEditionSchool = await getLeagueSchool(editionA.id, otherSchool.id, actor.id);
       expect(otherEditionSchool).toBeNull();

@@ -40,7 +40,7 @@ Vedi [06-roles-and-permissions.md](06-roles-and-permissions.md). Sempre server-s
 - Ogni `DOCUMENT_VIEW` e `DOCUMENT_DOWNLOAD` in AuditLog. Accessi MCP: `DOCUMENT_AI_LIST`, `DOCUMENT_AI_VIEW`, `DOCUMENT_AI_APPROVE`, `DOCUMENT_AI_FLAG`, `DOCUMENT_AI_APPROVAL_REVOKED`. Metadata senza file, token o header `Authorization`.
 - `/mcp` Streamable HTTPS, Bearer statico, fail closed se `MCP_REVIEW_ENABLED` non è `true` o manca `MCP_REVIEW_TOKEN`. 401 senza token valido. I tool ops (scuole, pagamenti, email, anagrafica) restano spenti senza `MCP_OPS_ENABLED=true`. Metadata audit MCP senza CF, email, corpo, fatturazione, file o token.
 - Export CSV organizzazione (`PAYMENT_EXPORT`, `EDITION_TEAMS_EXPORT`) solo con `admin:manage`, audit append-only, senza PII medica.
-- Export CSV del supervisore (`LEAGUE_EXPORT`) solo con `league:read` sulla propria edizione, stesse colonne della dashboard, senza certificati né dati sanitari. `editionId` dal record, non dal client.
+- Export CSV del supervisore (`LEAGUE_EXPORT`) solo con `league:read` sulla propria edizione: giocatori e poi staff, con colonna ruolo. Per lo staff la documentazione è «Non richiesto». Nessun certificato né dato sanitario. `editionId` dal record, non dal client.
 - Il rappresentante non ottiene la key.
 
 ## 7. CSRF / XSS / sessioni
