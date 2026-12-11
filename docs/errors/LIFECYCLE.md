@@ -11,6 +11,9 @@ Non è un parere legale. OD-029 (self-service diritti) e OD-030 (purge file medi
 | `LIFECYCLE_NOT_ON_TEAM` | 404 | Membership assente per `membershipId`+`teamId`. | Questo giocatore non è in questa squadra. | — |
 | `LIFECYCLE_TARGET_NOT_ACTIVE` | 409 | Remove su account `DELETED` / `ANONYMIZED`. | Questo account non è più attivo. | — |
 | `LIFECYCLE_REGISTRATION_REMOVED` | 409 | Wizard/write su `Registration.status = REMOVED`. | Sei stato rimosso dalla squadra. Questa iscrizione non si modifica più da qui. | Soft (stato) |
+| `LIFECYCLE_RESTORE_NOT_FOUND` | 404 | Reinserimento admin su registration id assente. | Iscrizione non trovata. | — |
+| `LIFECYCLE_RESTORE_NOT_REMOVED` | 409 | Reinserimento su stato diverso da `REMOVED`, incluso `WITHDRAWN`. | Si può reinserire solo chi è stato tolto dalla squadra. Un’iscrizione ritirata dal giocatore resta ritirata. | — |
+| `LIFECYCLE_RESTORE_ROSTER_LOCKED` | 409 | Reinserimento giocatore con rosa confermata. Lo staff non usa questo codice. | La rosa è confermata. Riapri la rosa prima di reinserire il giocatore. | — |
 | `LIFECYCLE_DELETE_FORBIDDEN` | 403 | `user:delete` da Org Admin, rep o player. | Solo un Super Admin può chiudere un account. | — |
 | `LIFECYCLE_ANONYMIZE_FORBIDDEN` | 403 | `user:anonymize` da chi non è Super Admin. | Solo un Super Admin può anonimizzare un account. | — |
 | `LIFECYCLE_CANNOT_DELETE_SELF` | 403 | Super Admin chiude la propria sessione. | Non puoi chiudere l’account con cui sei connesso. | — |

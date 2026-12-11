@@ -1,5 +1,6 @@
 import type { Prisma } from "@generated/client";
 import { prisma } from "@/shared/lib/prisma";
+import { logger } from "@/shared/lib/logger";
 import { redactUserEmailHistory } from "@/features/emails/data/catalog";
 import type { ErrorCode } from "@/shared/errors/codes";
 import { userMessage } from "@/shared/errors";
@@ -7,6 +8,7 @@ import {
   decideAnonymizeAccount,
   decideDeleteAccount,
   decideRemoveFromTeam,
+  decideRestoreRemovedRegistration,
   LIFECYCLE_CODES,
   lifecycleMessage,
   type AccountInput,
@@ -17,6 +19,9 @@ import {
 } from "@/features/admin/domain/lifecycle";
 import { passwordResetIdentifier } from "@/features/auth/domain/reset";
 import { syncTeamBankTransferSlots } from "@/features/payments/data/bank-transfer-slots";
+import { staffAdmission } from "@/features/teams/domain/staff";
+import { projectRegistrationStatus } from "@/features/registrations/domain/requirements";
+import { loadPlayerWorkspace, persistRegistrationStatus } from "@/features/registrations/data/workspace";
 
 function lifecycleOf(status: string): UserLifecycleStatus {
   if (status === "DELETED" || status === "ANONYMIZED") return status;
@@ -130,6 +135,192 @@ export async function removePlayerFromTeam(input: {
   });
 
   return { ok: true, plan: decision.plan, touchedUserIds: synced.touchedUserIds };
+}
+
+export async function restoreRemovedRegistration(input: {
+  registrationId: string;
+  actorUserId: string;
+}): Promise<
+  | { ok: true; teamId: string; userId: string; profileId: string; touchedUserIds: string[] }
+  | { ok: false; code: ErrorCode }
+> {
+  const registration = await prisma.registration.findUnique({
+    where: { id: input.registrationId },
+    select: {
+      id: true,
+      teamId: true,
+      status: true,
+      category: true,
+      playerProfile: {
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { lifecycleStatus: true } },
+        },
+      },
+      team: { select: { rosterConfirmedAt: true } },
+    },
+  });
+  const profile = registration?.playerProfile ?? null;
+  const user = profile?.user ?? null;
+  const [membership, occupiedStaff] = await Promise.all([
+    profile && registration
+      ? prisma.teamMembership.findUnique({
+          where: { teamId_userId: { teamId: registration.teamId, userId: profile.userId } },
+          select: { role: true },
+        })
+      : Promise.resolve(null),
+    registration?.category === "STAFF"
+      ? prisma.registration.count({
+          where: {
+            teamId: registration.teamId,
+            category: "STAFF",
+            status: { notIn: ["WITHDRAWN", "REMOVED"] },
+          },
+        })
+      : Promise.resolve(0),
+  ]);
+
+  const decision = decideRestoreRemovedRegistration({
+    registration:
+      registration && profile
+        ? {
+            id: registration.id,
+            teamId: registration.teamId,
+            userId: profile.userId,
+            category: registration.category,
+            status: registration.status,
+          }
+        : null,
+    targetLifecycleStatus: user ? lifecycleOf(user.lifecycleStatus) : "DELETED",
+    rosterLocked: Boolean(registration?.team.rosterConfirmedAt),
+    membershipRole: membership?.role ?? null,
+    occupiedStaff,
+  });
+  if (!decision.ok) return { ok: false, code: decision.code };
+  if (!profile) return { ok: false, code: "LIFECYCLE_RESTORE_NOT_FOUND" };
+
+  const workspace = await loadPlayerWorkspace(profile.userId, registration!.id);
+  if (!workspace || workspace.registration.id !== registration!.id) {
+    return { ok: false, code: "LIFECYCLE_RESTORE_NOT_FOUND" };
+  }
+  const nextStatus = projectRegistrationStatus(workspace.evidence, workspace.checklist);
+  const plan = decision.plan;
+
+  const written = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Team" WHERE "id" = ${plan.teamId} FOR UPDATE`;
+    if (plan.membershipRole === "PLAYER") {
+      const team = await tx.team.findUnique({
+        where: { id: plan.teamId },
+        select: { rosterConfirmedAt: true },
+      });
+      if (team?.rosterConfirmedAt) {
+        return { ok: false as const, code: "LIFECYCLE_RESTORE_ROSTER_LOCKED" as const };
+      }
+    } else {
+      const occupied = await tx.registration.count({
+        where: {
+          teamId: plan.teamId,
+          category: "STAFF",
+          status: { notIn: ["WITHDRAWN", "REMOVED"] },
+        },
+      });
+      if (!staffAdmission(occupied).ok) {
+        return { ok: false as const, code: "TEAM_STAFF_LIMIT" as const };
+      }
+    }
+
+    const current = await tx.registration.findUnique({
+      where: { id: plan.registrationId },
+      select: { status: true, teamId: true },
+    });
+    if (!current || current.teamId !== plan.teamId) {
+      return { ok: false as const, code: "LIFECYCLE_RESTORE_NOT_FOUND" as const };
+    }
+    if (current.status !== "REMOVED") {
+      return { ok: false as const, code: "LIFECYCLE_RESTORE_NOT_REMOVED" as const };
+    }
+    const account = await tx.user.findUnique({
+      where: { id: plan.userId },
+      select: { lifecycleStatus: true },
+    });
+    if (!account || account.lifecycleStatus !== "ACTIVE") {
+      return { ok: false as const, code: "LIFECYCLE_TARGET_NOT_ACTIVE" as const };
+    }
+
+    const existingMembership = await tx.teamMembership.findUnique({
+      where: { teamId_userId: { teamId: plan.teamId, userId: plan.userId } },
+      select: { role: true },
+    });
+    if (!existingMembership) {
+      await tx.teamMembership.create({
+        data: { teamId: plan.teamId, userId: plan.userId, role: plan.membershipRole },
+      });
+    } else if (existingMembership.role !== "REPRESENTATIVE" && existingMembership.role !== plan.membershipRole) {
+      await tx.teamMembership.update({
+        where: { teamId_userId: { teamId: plan.teamId, userId: plan.userId } },
+        data: { role: plan.membershipRole },
+      });
+    }
+
+    const playerRole = await tx.userRole.findFirst({
+      where: { userId: plan.userId, role: "PLAYER" },
+      select: { id: true },
+    });
+    if (!playerRole) {
+      await tx.userRole.create({ data: { userId: plan.userId, role: "PLAYER" } });
+    }
+
+    await tx.registration.update({
+      where: { id: plan.registrationId },
+      data: { status: nextStatus },
+    });
+    await tx.notification.create({
+      data: {
+        userId: plan.userId,
+        type: "PLAYER_RESTORED",
+        title: plan.membershipRole === "STAFF" ? "Sei di nuovo nello staff" : "Sei di nuovo in squadra",
+        body:
+          plan.membershipRole === "STAFF"
+            ? "L’organizzazione ti ha reinserito nello staff della squadra."
+            : "L’organizzazione ti ha reinserito nella rosa. Se avevi un numero maglia, il rappresentante deve assegnarlo di nuovo.",
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorUserId: input.actorUserId,
+        action: "PLAYER_RESTORE",
+        entityType: "User",
+        entityId: plan.userId,
+        metadata: {
+          teamId: plan.teamId,
+          registrationId: plan.registrationId,
+          status: nextStatus,
+        },
+      },
+    });
+    const slots = await syncTeamBankTransferSlots(tx, plan.teamId);
+    return { ok: true as const, touchedUserIds: slots.touchedUserIds };
+  });
+
+  if (!written.ok) return written;
+
+  try {
+    const refreshed = await loadPlayerWorkspace(plan.userId, plan.registrationId);
+    if (refreshed && refreshed.registration.id === plan.registrationId) {
+      await persistRegistrationStatus(plan.registrationId, refreshed.projectedStatus);
+    }
+  } catch {
+    logger.error("registration.restore_status_refresh_failed", { registrationId: plan.registrationId });
+  }
+
+  return {
+    ok: true,
+    teamId: plan.teamId,
+    userId: plan.userId,
+    profileId: profile.id,
+    touchedUserIds: written.touchedUserIds,
+  };
 }
 
 export async function loadAccountInput(userId: string, actorUserId: string, confirm: string): Promise<AccountInput> {

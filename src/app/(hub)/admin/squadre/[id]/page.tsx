@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import { getTeamAdmin } from "@/features/admin/data/catalog";
+import { getTeamAdmin, listRemovedRegistrations } from "@/features/admin/data/catalog";
 import { AdminFrame } from "@/features/admin/ui/AdminFrame";
+import { RemovedFromTeamList } from "@/features/admin/ui/RemovedFromTeamList";
 import { RosterConfirmationCard } from "@/features/admin/ui/RosterConfirmationCard";
 import { requireStaff } from "@/shared/authz/requireStaff";
 import { StaffInviteForm } from "@/features/admin/ui/StaffInviteForm";
@@ -14,7 +15,11 @@ type Props = { params: Promise<{ id: string }> };
 
 export default async function AdminTeamDetailPage({ params }: Props) {
   const { id } = await params;
-  const [{ actor }, team] = await Promise.all([requireStaff(`/admin/squadre/${id}`), getTeamAdmin(id)]);
+  const [{ actor }, team, removed] = await Promise.all([
+    requireStaff(`/admin/squadre/${id}`),
+    getTeamAdmin(id),
+    listRemovedRegistrations({ teamId: id }),
+  ]);
   if (!team) notFound();
   return (
     <AdminFrame path={`/admin/squadre/${id}`} actor={actor}>
@@ -41,6 +46,7 @@ export default async function AdminTeamDetailPage({ params }: Props) {
             confirmedByName={team.rosterConfirmedBy?.name ?? null}
             latest={team.rosterConfirmations[0] ?? null}
           />
+          <RemovedFromTeamList rows={removed} layout="team" />
         </section>
 
         <aside className={styles.colSide}>

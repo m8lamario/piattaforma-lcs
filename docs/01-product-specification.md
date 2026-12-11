@@ -64,6 +64,7 @@ Il giocatore entra **solo con il link della propria squadra**, indica la propria
 - Vedere pagamenti (stato, id transazione, importo) senza dati carta.
 - Pubblicare versioni di informative.
 - Audit log.
+- Reinserire in squadra un giocatore o uno staff tolto per errore (`REMOVED`). Non riapre un ritiro (`WITHDRAWN`). Con rosa confermata, il giocatore si reinserisce solo dopo la riapertura Super Admin.
 - Creare, modificare, sospendere e riattivare organizzazioni e account Media Partner (solo Super Admin).
 
 ## 7.1 Capacità Media Partner

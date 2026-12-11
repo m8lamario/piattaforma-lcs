@@ -1,4 +1,5 @@
 import { ERROR_CODES, userMessage, type ErrorCode } from "@/shared/errors";
+import { staffAdmission } from "@/features/teams/domain/staff";
 import { it } from "@/shared/i18n/it";
 
 /** Codici errore lifecycle — allineati a `src/shared/errors`. */
@@ -19,6 +20,9 @@ export const LIFECYCLE_CODES = {
   LIFECYCLE_USER_NOT_FOUND: ERROR_CODES.LIFECYCLE_USER_NOT_FOUND,
   LIFECYCLE_TARGET_NOT_ACTIVE: ERROR_CODES.LIFECYCLE_TARGET_NOT_ACTIVE,
   LIFECYCLE_REGISTRATION_REMOVED: ERROR_CODES.LIFECYCLE_REGISTRATION_REMOVED,
+  LIFECYCLE_RESTORE_NOT_FOUND: ERROR_CODES.LIFECYCLE_RESTORE_NOT_FOUND,
+  LIFECYCLE_RESTORE_NOT_REMOVED: ERROR_CODES.LIFECYCLE_RESTORE_NOT_REMOVED,
+  LIFECYCLE_RESTORE_ROSTER_LOCKED: ERROR_CODES.LIFECYCLE_RESTORE_ROSTER_LOCKED,
 } as const satisfies Record<string, ErrorCode>;
 
 export type LifecycleCode = (typeof LIFECYCLE_CODES)[keyof typeof LIFECYCLE_CODES];
@@ -234,6 +238,66 @@ export function decideRemoveFromTeam(input: RemoveInput): LifecycleResult<Remove
       revokeInviteIds: input.pendingInviteIds,
       markRegistrationIds: input.registrationIds,
       retain: REMOVE_RETAIN,
+    },
+  };
+}
+
+export type RestoreInput = {
+  registration: {
+    id: string;
+    teamId: string;
+    userId: string;
+    category: "PLAYER" | "STAFF";
+    status: string;
+  } | null;
+  targetLifecycleStatus: UserLifecycleStatus;
+  rosterLocked: boolean;
+  membershipRole: "PLAYER" | "REPRESENTATIVE" | "STAFF" | null;
+  occupiedStaff: number;
+};
+
+export type RestorePlan = {
+  operation: "restore";
+  registrationId: string;
+  userId: string;
+  teamId: string;
+  membershipRole: "PLAYER" | "STAFF";
+  createMembership: boolean;
+  updateMembershipRole: boolean;
+};
+
+export type RestoreDecision = { ok: true; plan: RestorePlan } | { ok: false; code: ErrorCode };
+
+export function decideRestoreRemovedRegistration(input: RestoreInput): RestoreDecision {
+  if (!input.registration) {
+    return { ok: false, code: ERROR_CODES.LIFECYCLE_RESTORE_NOT_FOUND };
+  }
+  if (input.registration.status !== "REMOVED") {
+    return { ok: false, code: ERROR_CODES.LIFECYCLE_RESTORE_NOT_REMOVED };
+  }
+  if (input.targetLifecycleStatus !== "ACTIVE") {
+    return { ok: false, code: ERROR_CODES.LIFECYCLE_TARGET_NOT_ACTIVE };
+  }
+  if (input.registration.category === "PLAYER" && input.rosterLocked) {
+    return { ok: false, code: ERROR_CODES.LIFECYCLE_RESTORE_ROSTER_LOCKED };
+  }
+  if (input.registration.category === "STAFF" && !staffAdmission(input.occupiedStaff).ok) {
+    return { ok: false, code: ERROR_CODES.TEAM_STAFF_LIMIT };
+  }
+
+  const membershipRole = input.registration.category === "STAFF" ? "STAFF" : "PLAYER";
+  const keepRepresentative = input.membershipRole === "REPRESENTATIVE";
+  return {
+    ok: true,
+    plan: {
+      operation: "restore",
+      registrationId: input.registration.id,
+      userId: input.registration.userId,
+      teamId: input.registration.teamId,
+      membershipRole,
+      createMembership: input.membershipRole == null,
+      updateMembershipRole:
+        input.membershipRole != null && !keepRepresentative && input.membershipRole !== membershipRole,
     },
   };
 }

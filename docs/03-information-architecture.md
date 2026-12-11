@@ -56,7 +56,7 @@ Un utente può avere più ruoli (es. rappresentante che è anche giocatore). La 
 /admin/documenti               coda certificati; «Inizia la revisione» apre il primo
 /admin/documenti/[id]          certificato, dati e decisione nella stessa pagina; dopo il salvataggio si apre il successivo ancora in coda
 /admin/squadre
-/admin/squadre/[id]            stato conferma rosa, riepilogo taglie, riapertura Super Admin
+/admin/squadre/[id]            stato conferma rosa, riepilogo taglie, riapertura Super Admin, reinserimento di chi è stato tolto dalla rosa
 /admin/edizioni
 /admin/edizioni/[id]
 /admin/edizioni/[id]/export     CSV scuole/squadre dell’edizione (`admin:manage`)

@@ -1240,6 +1240,10 @@ export const it = {
   errorLIFECYCLE_USER_NOT_FOUND: "Account non trovato.",
   errorLIFECYCLE_TARGET_NOT_ACTIVE: "Questo account non è più attivo.",
   errorLIFECYCLE_REGISTRATION_REMOVED: "Sei stato rimosso dalla squadra. Questa iscrizione non si modifica più da qui.",
+  errorLIFECYCLE_RESTORE_NOT_FOUND: "Iscrizione non trovata.",
+  errorLIFECYCLE_RESTORE_NOT_REMOVED:
+    "Si può reinserire solo chi è stato tolto dalla squadra. Un’iscrizione ritirata dal giocatore resta ritirata.",
+  errorLIFECYCLE_RESTORE_ROSTER_LOCKED: "La rosa è confermata. Riapri la rosa prima di reinserire il giocatore.",
   errorSCHOOL_NOT_FOUND: "Scuola non trovata.",
   errorSCHOOL_DELETE_BLOCKED:
     "Non puoi eliminare questa scuola: restano pagamenti, bonifici o documenti da conservare. Puoi anonimizzare i dati personali.",
@@ -1295,6 +1299,21 @@ export const it = {
   lifecycleRemoveConfirmLabel: "Per confermare, scrivi il cognome: {name}",
   lifecycleRemoveConfirmWord: "RIMUOVI",
   lifecycleRemoveSuccess: "Giocatore rimosso dalla rosa. L’account resta attivo.",
+  adminRestoreTitle: "Reinserisci in squadra",
+  adminRestoreTitleStaff: "Reinserisci nello staff",
+  adminRestoreHelp:
+    "Rimette in rosa chi è stato tolto per errore. Certificato, consensi, pagamenti e dati restano. Il numero maglia va riassegnato dal rappresentante.",
+  adminRestoreHelpStaff: "Rimette nello staff chi è stato tolto per errore. I dati già inseriti restano.",
+  adminRestoreLocked: "La rosa è confermata. Un Super Admin deve riaprirla prima di reinserire un giocatore.",
+  adminRestoreConfirm: "Confermo il reinserimento in questa squadra",
+  adminRestoreSubmit: "Reinserisci in squadra",
+  adminRestoreSubmitStaff: "Reinserisci nello staff",
+  adminRestorePending: "Reinserimento in corso…",
+  adminRestoreDone: "Di nuovo in squadra. Lo stato è stato ricalcolato sui dati già presenti.",
+  adminRestoreListTitle: "Tolti dalla squadra",
+  adminRestoreListHelp:
+    "Puoi rimettere in rosa chi è stato rimosso dal rappresentante. Chi ha ritirato l’iscrizione da solo non compare qui. Il numero maglia non torna da solo.",
+  adminRestoreRemovedOn: "Rimosso il {date}",
   lifecycleCancel: "Annulla",
   lifecycleAdminTitle: "Ciclo di vita account",
   lifecycleAdminHelp:

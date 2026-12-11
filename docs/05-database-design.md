@@ -323,12 +323,13 @@ Tre operazioni distinte. Il ritiro (`WITHDRAWN`) resta un quarto stato, già esi
 - Indice su `lifecycleStatus`
 - La riga User **non** si cancella: FKs `Restrict` (inviti creati, review documenti) e audit lo impedirebbero in modo sicuro
 
-**Registration.status** aggiunge `REMOVED`: rimosso dalla rosa, distinta da `WITHDRAWN`. Unique `(playerProfileId, editionId)` resta. Un re-invito sulla **stessa** squadra può riattivare la registration `REMOVED`/`WITHDRAWN`; un’altra squadra sulla stessa edizione resta conflitto v1.
+**Registration.status** aggiunge `REMOVED`: rimosso dalla rosa, distinta da `WITHDRAWN`. Unique `(playerProfileId, editionId)` resta. Un re-invito sulla **stessa** squadra può riattivare la registration `REMOVED`/`WITHDRAWN`; un’altra squadra sulla stessa edizione resta conflitto v1. L’admin (`admin:manage`) reinserisce un `REMOVED` sulla stessa squadra senza riportarlo a `ACCOUNT_CREATED`: lo stato si ricalcola sui dati già presenti. `WITHDRAWN` non si riapre da lì.
 
 | Operazione | Chi | Cosa si toglie | Cosa si tiene |
 |---|---|---|---|
 | `REMOVE_FROM_TEAM` | Rep del team (e staff) | `TeamMembership` PLAYER, inviti pending, visibilità rosa | Account, PII, documenti, pagamenti, consensi, audit; registration → `REMOVED` |
+| `RESTORE_TO_TEAM` | Org Admin e Super Admin | — | Ricrea la membership, registration da `REMOVED` allo stato ricalcolato, notifica, audit `PLAYER_RESTORE`. Non tocca `WITHDRAWN`. Il numero maglia non torna. |
 | `DELETE_ACCOUNT` | Super Admin | Login (password, sessioni, Account OAuth, ruoli, membership, notifiche); redazione storico email; email tombstone; iscrizioni non terminali → `REMOVED` | Riga User, PII profilo incluso CF (fino ad anonymize), Document+blob, Payment, ConsentRecord, AuditLog |
 | `ANONYMIZE_ACCOUNT` | Super Admin | PII (nome, email, CF, tutore, filename, IP/UA consensi); destinatario/oggetto/corpo dello storico email; iscrizioni non terminali → `REMOVED` | Id, stati, pagamenti, blob medici (niente purge OD-030), audit |
 
-Audit: `PLAYER_REMOVE`, `ACCOUNT_DELETE`, `ACCOUNT_ANONYMIZE`. Metadata senza CF, storageKey, motivi medici. L’audit non è cancellabile dalla UI.
+Audit: `PLAYER_REMOVE`, `PLAYER_RESTORE`, `ACCOUNT_DELETE`, `ACCOUNT_ANONYMIZE`. Metadata senza CF, storageKey, motivi medici. L’audit non è cancellabile dalla UI.

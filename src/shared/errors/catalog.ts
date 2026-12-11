@@ -420,6 +420,19 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
   LIFECYCLE_USER_NOT_FOUND: def("LIFECYCLE", "User id inesistente dopo authz super admin.", 404, "none"),
   LIFECYCLE_TARGET_NOT_ACTIVE: def("LIFECYCLE", "Remove-from-team su account non ACTIVE.", 409, "none"),
   LIFECYCLE_REGISTRATION_REMOVED: def("LIFECYCLE", "Registration.status = REMOVED: scritture wizard bloccate.", 409, "none"),
+  LIFECYCLE_RESTORE_NOT_FOUND: def("LIFECYCLE", "Registration id assente nel reinserimento admin.", 404, "none"),
+  LIFECYCLE_RESTORE_NOT_REMOVED: def(
+    "LIFECYCLE",
+    "Reinserimento rifiutato: lo stato non è REMOVED (incluso WITHDRAWN).",
+    409,
+    "none",
+  ),
+  LIFECYCLE_RESTORE_ROSTER_LOCKED: def(
+    "LIFECYCLE",
+    "Reinserimento giocatore con Team.rosterConfirmedAt valorizzato.",
+    409,
+    "none",
+  ),
   SCHOOL_NOT_FOUND: def("LIFECYCLE", "School id inesistente.", 404, "none"),
   SCHOOL_DELETE_BLOCKED: def(
     "LIFECYCLE",

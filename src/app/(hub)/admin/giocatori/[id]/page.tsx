@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getPlayerAdmin } from "@/features/admin/data/catalog";
+import { getPlayerAdmin, listRemovedRegistrations } from "@/features/admin/data/catalog";
+import { RemovedFromTeamList } from "@/features/admin/ui/RemovedFromTeamList";
 import { loadPlayerWorkspace } from "@/features/registrations/data/workspace";
 import { registrationStatusLabel } from "@/features/registrations/domain/statusCopy";
 import { prisma } from "@/shared/lib/prisma";
@@ -24,11 +25,12 @@ type Props = { params: Promise<{ id: string }> };
 
 export default async function AdminPlayerPage({ params }: Props) {
   const [{ actor }, { id }] = await Promise.all([requireStaff("/admin/giocatori"), params]);
-  const [profile, workspace] = await Promise.all([
+  const [profile, workspace, removed] = await Promise.all([
     getPlayerAdmin(id),
     prisma.playerProfile
       .findUnique({ where: { id }, select: { userId: true } })
       .then((row) => (row ? loadPlayerWorkspace(row.userId) : null)),
+    listRemovedRegistrations({ playerProfileId: id }),
   ]);
   if (!profile) notFound();
   const registration = profile.registrations[0];
@@ -148,6 +150,7 @@ export default async function AdminPlayerPage({ params }: Props) {
 
         {/* Side Column: Document review, Registration withdraw, Account lifecycle */}
         <aside className={styles.colSide}>
+          <RemovedFromTeamList rows={removed} layout="player" />
           {registration?.category === "STAFF" ? (
             <div className={styles.sideCard}>
               <h2 className={styles.sectionTitle}>{it.stepCertificato}</h2>

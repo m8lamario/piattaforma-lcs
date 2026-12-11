@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ERROR_CODES } from "@/shared/errors";
 import {
   ANONYMIZE_CONFIRM_WORD,
   DELETE_CONFIRM_WORD,
@@ -10,9 +11,11 @@ import {
   decideAnonymizeAccount,
   decideDeleteAccount,
   decideRemoveFromTeam,
+  decideRestoreRemovedRegistration,
   type AccountInput,
   type LifecycleGraph,
   type RemoveInput,
+  type RestoreInput,
 } from "./lifecycle";
 
 const playerMembership = {
@@ -129,6 +132,98 @@ describe("decideRemoveFromTeam", () => {
       ok: false,
       code: LIFECYCLE_CODES.LIFECYCLE_CONFIRM_MISMATCH,
     });
+  });
+});
+
+function restoreInput(overrides: Partial<RestoreInput> = {}): RestoreInput {
+  return {
+    registration: {
+      id: "reg-1",
+      teamId: "team-1",
+      userId: "player-1",
+      category: "PLAYER",
+      status: "REMOVED",
+    },
+    targetLifecycleStatus: "ACTIVE",
+    rosterLocked: false,
+    membershipRole: null,
+    occupiedStaff: 0,
+    ...overrides,
+  };
+}
+
+describe("decideRestoreRemovedRegistration", () => {
+  it("ricrea la membership di un giocatore tolto dalla rosa", () => {
+    const decision = decideRestoreRemovedRegistration(restoreInput());
+    expect(decision.ok).toBe(true);
+    if (!decision.ok) return;
+    expect(decision.plan).toMatchObject({
+      operation: "restore",
+      registrationId: "reg-1",
+      userId: "player-1",
+      teamId: "team-1",
+      membershipRole: "PLAYER",
+      createMembership: true,
+      updateMembershipRole: false,
+    });
+  });
+
+  it("non cambia il ruolo del referente già in squadra", () => {
+    const decision = decideRestoreRemovedRegistration(restoreInput({ membershipRole: "REPRESENTATIVE" }));
+    expect(decision.ok).toBe(true);
+    if (!decision.ok) return;
+    expect(decision.plan.createMembership).toBe(false);
+    expect(decision.plan.updateMembershipRole).toBe(false);
+  });
+
+  it("rifiuta un ritiro e un’iscrizione ancora attiva", () => {
+    expect(decideRestoreRemovedRegistration(restoreInput({ registration: { ...restoreInput().registration!, status: "WITHDRAWN" } }))).toEqual({
+      ok: false,
+      code: ERROR_CODES.LIFECYCLE_RESTORE_NOT_REMOVED,
+    });
+    expect(decideRestoreRemovedRegistration(restoreInput({ registration: { ...restoreInput().registration!, status: "APPROVED" } }))).toEqual({
+      ok: false,
+      code: ERROR_CODES.LIFECYCLE_RESTORE_NOT_REMOVED,
+    });
+  });
+
+  it("rifiuta un’iscrizione assente o un account non attivo", () => {
+    expect(decideRestoreRemovedRegistration(restoreInput({ registration: null }))).toEqual({
+      ok: false,
+      code: ERROR_CODES.LIFECYCLE_RESTORE_NOT_FOUND,
+    });
+    expect(decideRestoreRemovedRegistration(restoreInput({ targetLifecycleStatus: "DELETED" }))).toEqual({
+      ok: false,
+      code: ERROR_CODES.LIFECYCLE_TARGET_NOT_ACTIVE,
+    });
+  });
+
+  it("blocca il giocatore se la rosa è confermata e lascia passare lo staff", () => {
+    expect(decideRestoreRemovedRegistration(restoreInput({ rosterLocked: true }))).toEqual({
+      ok: false,
+      code: ERROR_CODES.LIFECYCLE_RESTORE_ROSTER_LOCKED,
+    });
+    const staff = decideRestoreRemovedRegistration(
+      restoreInput({
+        rosterLocked: true,
+        occupiedStaff: 4,
+        registration: { ...restoreInput().registration!, category: "STAFF" },
+      }),
+    );
+    expect(staff.ok).toBe(true);
+    if (!staff.ok) return;
+    expect(staff.plan.membershipRole).toBe("STAFF");
+  });
+
+  it("rifiuta lo staff quando i posti sono pieni", () => {
+    expect(
+      decideRestoreRemovedRegistration(
+        restoreInput({
+          occupiedStaff: 5,
+          registration: { ...restoreInput().registration!, category: "STAFF" },
+        }),
+      ),
+    ).toEqual({ ok: false, code: ERROR_CODES.TEAM_STAFF_LIMIT });
   });
 });
 
