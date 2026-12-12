@@ -3,6 +3,12 @@
   gap: var(--space-5);
 }
 
+.formCompact {
+  display: grid;
+  gap: var(--space-3);
+  flex: 1 1 16rem;
+}
+
 .group {
   display: grid;
   gap: var(--space-3);

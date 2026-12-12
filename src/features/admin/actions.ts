@@ -32,8 +32,14 @@ import { fail, failValidation, type ActionFailure, type ActionState } from "@/sh
 import { revokeTeamRosterConfirmation } from "@/features/teams/data/rosterConfirmation";
 import { revokeRosterConfirmationSchema } from "@/features/teams/schemas/rosterConfirmation";
 import { viewWriteDenial } from "@/shared/lib/readOnlyGuard";
-import { anonymizeUserAccount, deleteUserAccount } from "@/features/admin/data/lifecycle";
-import { anonymizeAccountSchema, deleteAccountSchema, schoolLifecycleSchema } from "@/features/admin/schemas/lifecycle";
+import { anonymizeUserAccount, deleteUserAccount, restoreRemovedRegistration } from "@/features/admin/data/lifecycle";
+import {
+  anonymizeAccountSchema,
+  deleteAccountSchema,
+  restorePlayerSchema,
+  schoolLifecycleSchema,
+} from "@/features/admin/schemas/lifecycle";
+import { refreshProjectedRegistrationStatus } from "@/features/registrations/data/workspace";
 import { anonymizeSchoolAccount, deleteSchoolAccount } from "@/features/admin/data/schoolLifecycle";
 import { appOrigin } from "@/shared/config/app";
 import { parseEuroToCents, parseStaffFeeCents } from "@/features/payments/domain/fees";
@@ -619,6 +625,37 @@ export async function revokeRosterConfirmationAction(
   revalidatePath("/squadra");
   revalidatePath("/squadra/conferma");
   revalidatePath("/area");
+  return { ok: true as const };
+}
+
+export async function restorePlayerAction(
+  _prev: ActionFailure | { ok: true } | undefined,
+  formData: FormData,
+): Promise<ActionFailure | { ok: true }> {
+  const { session } = await requireAdminActor();
+  const parsed = restorePlayerSchema.safeParse({
+    registrationId: formData.get("registrationId"),
+    confirm: formData.get("confirm"),
+  });
+  if (!parsed.success) {
+    return failValidation(parsed.error.issues[0]?.message);
+  }
+  const rateKey = await clientKey(`lifecycle:${session.user.id}`);
+  if (!(await consumeRateLimit(rateKey, RATE_LIMITS.lifecycle.limit, RATE_LIMITS.lifecycle.windowMs))) {
+    return fail("RATE_LIMITED");
+  }
+  const result = await restoreRemovedRegistration({
+    registrationId: parsed.data.registrationId,
+    actorUserId: session.user.id,
+  });
+  if (!result.ok) return fail(result.code);
+  await refreshProjectedRegistrationStatus(result.touchedUserIds.filter((userId) => userId !== result.userId));
+  revalidatePath(`/admin/giocatori/${result.profileId}`);
+  revalidatePath(`/admin/squadre/${result.teamId}`);
+  revalidatePath("/admin/registrazioni");
+  revalidatePath("/squadra");
+  revalidatePath("/area");
+  revalidatePath("/area/squadra");
   return { ok: true as const };
 }
 

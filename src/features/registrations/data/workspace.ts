@@ -168,10 +168,13 @@ const playerWorkspaceSelect = {
 
 type PlayerWorkspaceRow = Prisma.RegistrationGetPayload<{ select: typeof playerWorkspaceSelect }>;
 
-export async function loadPlayerWorkspace(userId: string) {
+export async function loadPlayerWorkspace(userId: string, registrationId?: string) {
   const [row, partnersPublished] = await Promise.all([
     prisma.registration.findFirst({
-      where: { playerProfile: { userId } },
+      where: {
+        playerProfile: { userId },
+        ...(registrationId ? { id: registrationId } : {}),
+      },
       orderBy: { createdAt: "desc" },
       select: playerWorkspaceSelect,
     }),

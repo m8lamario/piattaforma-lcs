@@ -7,6 +7,11 @@ export const removePlayerSchema = z.object({
   confirm: z.string().min(1, "Scrivi il cognome per confermare."),
 });
 
+export const restorePlayerSchema = z.object({
+  registrationId: z.string().min(1),
+  confirm: z.string().refine((value) => value === "on", "Conferma il reinserimento."),
+});
+
 export const deleteAccountSchema = z.object({
   userId: z.string().min(1),
   confirm: z

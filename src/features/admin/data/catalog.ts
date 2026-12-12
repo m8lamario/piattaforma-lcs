@@ -154,6 +154,31 @@ export async function listRegistrationsAdmin(filters: {
   });
 }
 
+export async function listRemovedRegistrations(filter: { teamId?: string; playerProfileId?: string }) {
+  return prisma.registration.findMany({
+    where: {
+      status: "REMOVED",
+      teamId: filter.teamId,
+      playerProfileId: filter.playerProfileId,
+    },
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      category: true,
+      updatedAt: true,
+      playerProfile: { select: { id: true, firstName: true, lastName: true } },
+      team: {
+        select: {
+          id: true,
+          name: true,
+          rosterConfirmedAt: true,
+          edition: { select: { name: true, competition: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+}
+
 export async function getPlayerAdmin(profileId: string) {
   return prisma.playerProfile.findUnique({
     where: { id: profileId },

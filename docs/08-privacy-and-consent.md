@@ -163,6 +163,7 @@ Sezioni 14–15 di `privacy-policy.md`. Processo organizzativo: OD-029 (resta ap
 Tool admin (non è l’esercizio del diritto dell’interessato, è un attrezzo di piattaforma):
 
 - Rappresentante: solo **rimozione dalla propria rosa**. L’account del giocatore resta.
+- Org Admin e Super Admin: **reinserimento** di un’iscrizione `REMOVED` sulla stessa squadra. Non è un nuovo consenso: restano gli atti già registrati. Un ritiro (`WITHDRAWN`) non si riapre da qui.
 - Super Admin: **chiusura account** (niente login) e **anonimizzazione** (PII tolta, tracce operative e audit restano). Destinatario, oggetto e corpo di `EmailMessage` vengono redatti.
 - File medici: job di retention (90 giorni da `endsAt`, ritiro, sostituiti). Accesso resta HMAC + revisore; il giocatore chiuso non accede. Backup Neon PITR: **DA DEFINIRE/VALIDARE LEGALMENTE** (non cancellabile dall’app).
 - Audit: **nessuna** cancellazione da UI, neanche per Super Admin. Nessun payload sanitario nei metadata.
