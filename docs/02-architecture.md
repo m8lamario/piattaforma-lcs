@@ -18,7 +18,7 @@ I permessi sono **resource-scoped** (`userId`, `teamId`, `competitionId`, `editi
 | Email / storage / pay / errors | Adapter + stub / live | Resend, R2, Stripe dietro driver env; default stub |
 | Excel rose supervisore | `exceljs` solo in route server | Un `.xlsx` con un foglio per scuola; non entra nel client |
 
-Prisma 7 richiede `prisma.config.ts`, `dotenv` esplicito, driver adapter `@prisma/adapter-pg` e client generato in `/generated` (gitignored; import `@generated/client`). `npm run build` esegue `prisma generate` prima di `next build` (non in `postinstall`: su Vercel `npm install` non ha sempre `DATABASE_URL`). `prisma.config.ts` accetta un URL placeholder solo per il generate; migrate/runtime usano `DATABASE_URL`.
+Prisma 7 richiede `prisma.config.ts`, `dotenv` esplicito, driver adapter `@prisma/adapter-pg` e client generato in `/generated` (gitignored; import `@generated/client`). `npm run build` esegue `prisma generate`, poi `prisma migrate deploy` (script `scripts/migrate-deploy.mjs`: su Neon usa l’host diretto, non il pooler, perché i lock advisory sul pooler restano appesi), poi `next build`. `prisma generate` non richiede un DB; `migrate deploy` sì (`DATABASE_URL`, o `DIRECT_DATABASE_URL` / `DATABASE_URL_UNPOOLED` / `POSTGRES_URL_NON_POOLING` se presenti). Non sta in `postinstall`: su Vercel `npm install` non ha sempre `DATABASE_URL`. `prisma.config.ts` accetta un URL placeholder solo per il generate; runtime usa `DATABASE_URL`.
 
 Protezione route in Next.js 16: `src/proxy.ts` (non `middleware.ts`).
 

@@ -43,7 +43,7 @@ Il backlog indica i test per task. Se un task tocca authz o documenti, include a
 
 Su pull request / push: `npm ci`, `lint`, `typecheck`, `test`, `build`, `test:e2e`.
 
-CI ha Postgres 16, `prisma migrate deploy`, seed. Playwright usa `next start` sullo stesso job. `prisma generate` gira nel `build` (e esplicitamente in CI); non richiede un DB raggiungibile.
+CI ha Postgres 16, `prisma migrate deploy`, seed. Playwright usa `next start` sullo stesso job. `prisma generate` gira nel `build` (e esplicitamente in CI) e non richiede un DB raggiungibile. Su Vercel lo stesso `build` esegue anche `migrate deploy` sul database di runtime, così i CHECK (es. quota staff a 0) non restano indietro rispetto al codice.
 
 ## 6. Loading UX
 
