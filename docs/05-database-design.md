@@ -128,7 +128,7 @@ Un rappresentante che è anche giocatore ha `TEAM_REPRESENTATIVE` + membership `
 
 - name, logoStorageKey nullable, inviteCode unique (codice interno), registrationToken unique (link pubblico `/iscrizione/[token]`, uno per squadra, non per giocatore). Dopo un’unione la squadra source resta ARCHIVED con `mergedIntoTeamId`: il token originario, i ruoli referente e le membership risolvono la squadra target. I referenti della source hanno gli stessi permessi `team:*` sulla squadra tenuta; la source vuota non resta in dashboard.
 - contactName / contactEmail placeholder referente
-- `playerFeeCents`, `staffFeeCents`, `teamFeeCents` opzionali: override in centesimi per quella squadra e quella edizione. Null segue la quota dell’edizione.
+- `playerFeeCents`, `staffFeeCents`, `teamFeeCents` opzionali: override in centesimi per quella squadra e quella edizione. Null segue la quota dell’edizione. CHECK: giocatore e squadra `NULL` o `> 0`; staff `NULL` o `>= 0` (`0` = gratuito).
 - `coachRegistrationId` opzionale: uno staff tecnico della stessa squadra, ancora in rosa. Se l’iscrizione diventa `WITHDRAWN` o `REMOVED`, o cambia squadra o categoria, il puntatore si azzera e la squadra risulta senza allenatore.
 - `rosterConfirmedAt` / `rosterConfirmedByUserId` opzionali: lock rapido della rosa confermata dal rappresentante. Null = rosa ancora modificabile. La riapertura Super Admin azzera questi campi e non cancella lo storico.
 

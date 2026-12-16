@@ -591,6 +591,7 @@ model Team {
   representativeUserId String?
   coachRegistrationId  String?        @unique
   playerFeeCents       Int?
+  /// 0 = staff gratuito; null = predefinita dell'edizione. CHECK: null o >= 0.
   staffFeeCents        Int?
   teamFeeCents         Int?
   status               ArchiveStatus  @default(ACTIVE)
