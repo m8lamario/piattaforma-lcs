@@ -9,6 +9,7 @@ import {
   summarizeRosterCauses,
   toRosterRow,
   toStaffRosterView,
+  teammateIsVisible,
   toTeammateRow,
 } from "./roster";
 
@@ -206,11 +207,12 @@ describe("team roster projection", () => {
     expect(countRosterPendingOtherParent([pending, withdrawn])).toBe(1);
   });
 
-  it("nella vista compagni non espone stato medico", () => {
+  it("nella vista compagni mostra taglia, maglia e ruolo se inseriti, senza stato medico", () => {
     const row = toTeammateRow({
       userId: "u1",
       firstName: "Anna",
       lastName: "Rossi",
+      shirtSize: "M",
       jerseyNumber: "7",
       rosterRole: "Playmaker",
     });
@@ -218,13 +220,21 @@ describe("team roster projection", () => {
       userId: "u1",
       firstName: "Anna",
       lastName: "Rossi",
+      shirtSize: "M",
       jerseyNumber: "7",
       rosterRole: "Playmaker",
     });
+    expect(toTeammateRow({ userId: "u2", firstName: "Luca", lastName: "Verdi", shirtSize: "3XL" }).shirtSize).toBeNull();
     expect(Object.keys(row)).not.toContain("medicalStatus");
     expect(Object.keys(row)).not.toContain("fiscalCode");
     expect(Object.keys(row)).not.toContain("email");
-    expect(Object.keys(row)).not.toContain("shirtSize");
+  });
+
+  it("include il referente iscritto come giocatore e lascia fuori lo staff", () => {
+    expect(teammateIsVisible({ membershipRole: "PLAYER", hasActivePlayerRegistration: true })).toBe(true);
+    expect(teammateIsVisible({ membershipRole: "REPRESENTATIVE", hasActivePlayerRegistration: true })).toBe(true);
+    expect(teammateIsVisible({ membershipRole: "REPRESENTATIVE", hasActivePlayerRegistration: false })).toBe(false);
+    expect(teammateIsVisible({ membershipRole: "STAFF", hasActivePlayerRegistration: false })).toBe(false);
   });
 
   it("la vista staff non espone stato medico, file o contatti", () => {

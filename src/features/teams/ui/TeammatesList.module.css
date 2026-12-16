@@ -26,6 +26,7 @@
   font-weight: 650;
 }
 
+.size,
 .role {
   flex-shrink: 0;
   color: var(--color-text-muted);

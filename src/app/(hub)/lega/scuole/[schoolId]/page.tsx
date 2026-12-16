@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ButtonLink } from "@/shared/ui/Button";
 import { requireLeagueSupervisor } from "@/shared/authz/requireStaff";
 import { getLeagueSchool } from "@/features/league/data/overview";
 import { parseLeaguePlayerFilters } from "@/features/league/schemas/filters";
@@ -9,6 +10,7 @@ import { LeagueFilters } from "@/features/league/ui/LeagueFilters";
 import { LeaguePeopleLists } from "@/features/league/ui/LeaguePeopleLists";
 import { leagueSchoolStatusLabel } from "@/features/league/domain/copy";
 import { it } from "@/shared/i18n/it";
+import styles from "@/features/league/ui/league.module.css";
 
 type Props = {
   params: Promise<{ schoolId: string }>;
@@ -29,6 +31,13 @@ export default async function LeagueSchoolDetailPage({ params, searchParams }: P
         kicker={result.edition ? `${result.edition.competition.name} · ${result.edition.name}` : it.navLeagueSchools}
         title={result.school.schoolName}
         description={`${it.leagueSchoolDetailHelp} ${leagueSchoolStatusLabel(result.school.status)} · ${result.school.percent}%`}
+        actions={
+          <div className={styles.actions}>
+            <ButtonLink href={`/lega/export/rose?schoolId=${encodeURIComponent(schoolId)}`} variant="secondary" icon="download">
+              {it.leagueExportKits}
+            </ButtonLink>
+          </div>
+        }
       />
       <LeagueFilters
         action={`/lega/scuole/${schoolId}`}

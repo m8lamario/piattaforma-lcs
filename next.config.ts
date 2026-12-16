@@ -12,7 +12,7 @@ const generatedClient = "./generated/client.ts";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["unpdf", "@modelcontextprotocol/server"],
+  serverExternalPackages: ["unpdf", "@modelcontextprotocol/server", "exceljs"],
   experimental: {
     staleTimes: {
       // Pagine autenticate: niente payload client riusato dopo il login (altrimenti /lega resta quello di prima del cookie, fino al reload).
