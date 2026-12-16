@@ -18,7 +18,12 @@ import { projectSportEligibility } from "@/features/registrations/domain/eligibi
 import { resolveParticipantFee } from "@/features/payments/domain/fees";
 import { isPaymentCovered } from "@/features/registrations/domain/requirements";
 import { staffOccupiesSlot } from "@/features/teams/domain/staff";
-import { toRosterRow, toTeammateRow, type RosterGuardianState } from "@/features/teams/domain/roster";
+import {
+  teammateIsVisible,
+  toRosterRow,
+  toTeammateRow,
+  type RosterGuardianState,
+} from "@/features/teams/domain/roster";
 
 type RosterDb = Prisma.TransactionClient | typeof prisma;
 
@@ -271,21 +276,41 @@ export async function listTeamRoster(teamId: string, db: RosterDb = prisma) {
 
 export async function listTeammates(teamId: string) {
   const liveId = await resolveRosterTeamId(teamId);
-  const memberships = await prisma.teamMembership.findMany({
-    where: { teamId: liveId, role: "PLAYER" },
-    orderBy: { createdAt: "asc" },
-    include: {
-      user: { select: { id: true, playerProfile: { select: { firstName: true, lastName: true } } } },
-    },
-  });
+  const [memberships, playerRegs] = await Promise.all([
+    prisma.teamMembership.findMany({
+      where: { teamId: liveId, role: { in: ["PLAYER", "REPRESENTATIVE"] } },
+      orderBy: { createdAt: "asc" },
+      include: {
+        user: {
+          select: {
+            id: true,
+            playerProfile: { select: { firstName: true, lastName: true, shirtSize: true } },
+          },
+        },
+      },
+    }),
+    prisma.registration.findMany({
+      where: { teamId: liveId, category: "PLAYER", status: { notIn: ["WITHDRAWN", "REMOVED"] } },
+      select: { playerProfile: { select: { userId: true } } },
+    }),
+  ]);
+  const playing = new Set(playerRegs.map((row) => row.playerProfile.userId));
 
   return memberships
-    .filter((row) => row.user.playerProfile)
+    .filter(
+      (row) =>
+        row.user.playerProfile &&
+        teammateIsVisible({
+          membershipRole: row.role,
+          hasActivePlayerRegistration: playing.has(row.userId),
+        }),
+    )
     .map((row) =>
       toTeammateRow({
         userId: row.userId,
         firstName: row.user.playerProfile!.firstName,
         lastName: row.user.playerProfile!.lastName,
+        shirtSize: row.user.playerProfile!.shirtSize,
         jerseyNumber: row.jerseyNumber,
         rosterRole: row.rosterRole,
       }),

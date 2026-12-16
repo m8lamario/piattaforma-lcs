@@ -43,6 +43,9 @@ export default async function LeagueOverviewPage() {
             <ButtonLink href="/lega/export/giocatori" variant="secondary" icon="download">
               {it.leagueExportPlayers}
             </ButtonLink>
+            <ButtonLink href="/lega/export/rose" variant="secondary" icon="download">
+              {it.leagueExportKits}
+            </ButtonLink>
           </div>
         }
       />

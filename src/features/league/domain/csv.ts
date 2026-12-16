@@ -80,7 +80,10 @@ export function leagueSummaryToCsv(
   );
 }
 
-export function leagueExportFilename(kind: "giocatori" | "riepilogo", input: { competitionName: string; editionName: string }) {
+export function leagueExportFilename(
+  kind: "giocatori" | "riepilogo" | "rose",
+  input: { competitionName: string; editionName: string },
+) {
   const slug = [input.competitionName, input.editionName, kind]
     .join("-")
     .normalize("NFD")
@@ -89,5 +92,6 @@ export function leagueExportFilename(kind: "giocatori" | "riepilogo", input: { c
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 72);
-  return `${slug || "lega"}.csv`;
+  const ext = kind === "rose" ? "xlsx" : "csv";
+  return `${slug || "lega"}.${ext}`;
 }

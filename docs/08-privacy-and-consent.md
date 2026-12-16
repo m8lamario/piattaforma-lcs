@@ -77,7 +77,7 @@ Non è un elenco legale chiuso. Serve al compilatore dei testi. Dettaglio nelle 
 | Area | Dati | Note di accesso |
 |---|---|---|
 | Account | email, password hash, emailVerified, name, ruoli, sessione Auth.js | login |
-| Anagrafica | nome, cognome, data di nascita, CF, telefono, taglia maglia (solo giocatori), metadata JSON | solo il giocatore; il rappresentante vede la taglia in rosa, non CF/telefono; lo staff tecnico non ha taglia |
+| Anagrafica | nome, cognome, data di nascita, CF, telefono, taglia maglia (solo giocatori), metadata JSON | solo il giocatore; il rappresentante vede la taglia in rosa, non CF/telefono; i compagni vedono la taglia se inserita; lo staff tecnico non ha taglia |
 | Tutore | nome, cognome, rapporto, email, telefono | obbligatorio se minore; il rep **non** vede i dettagli |
 | Invito | email, nome/cognome opzionali, hash token, scadenza | creatore + staff; CF **non** precompilato dal rep |
 | Iscrizione | squadra, edizione, stato checklist | rep: stato, non dossier |
@@ -86,7 +86,7 @@ Non è un elenco legale chiuso. Serve al compilatore dei testi. Dettaglio nelle 
 | Pagamenti | importo, stato, id provider, pagatore; **niente carta** | stub; provider live = OD-006 |
 | Comunicazioni | notifica in-app; storico `EmailMessage` (indirizzo, oggetto, corpo redatto); invio Resend/stub | niente CF né motivo sanitario; link di reset/invito/C1 omessi nello snapshot; ricevuta consensi con link alle versioni |
 | Audit / log | azione, entità, metadati redatti, IP/UA | CF/token/password/storageKey redatti nei log |
-| Squadra / scuola | nome squadra, logo key, istituto, maglia/ruolo | compagni: nome e maglia, non PII extra |
+| Squadra / scuola | nome squadra, logo key, istituto, maglia/ruolo | compagni: nome e, se inseriti, taglia, maglia e ruolo; non CF/email/certificato |
 | Tema UI | `prefers-color-scheme`, nessun cookie | visitatori inclusi |
 | Media | **nessun album in DB**; solo la decisione di liberatoria | usi esterni da descrivere nel testo ufficiale |
 | Verifica media partner | nome, cognome, squadra, competizione, edizione, fascia età, stati degli usi M7–M11 / G9–G13 | solo competition grant; mai testo liberatoria, CF, recapiti, tutori, certificato; audit `MEDIA_VERIFY` senza nome né query |

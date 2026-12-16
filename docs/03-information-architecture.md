@@ -88,6 +88,7 @@ Un utente può avere più ruoli (es. rappresentante che è anche giocatore). La 
 /lega/richieste/[id]           approva, rifiuta, reinvia attivazione
 /lega/export/giocatori
 /lega/export/riepilogo
+/lega/export/rose                 Excel rose: un foglio per scuola (query `schoolId` opzionale)
 /attiva-supervisore/[token]    password del supervisore di lega
 ```
 
@@ -132,7 +133,7 @@ Menu principale:
 
 Su mobile le prime cinque voci stanno nella barra in basso, le altre nel foglio “Menu”. Rosa e Inviti sono voci di primo livello: non c’è più una sotto-navigazione della squadra.
 
-`Consensi` compare solo se il rappresentante ha un’iscrizione da giocatore. `Compagni` non è nel menu del rappresentante: maglia e ruolo stanno nella rosa, unica fonte di verità (stato iscrizione, certificato, pubblicabilità). Il giocatore senza ruolo rappresentante continua a vedere i compagni in `/area/squadra` senza stato medico.
+`Consensi` compare solo se il rappresentante ha un’iscrizione da giocatore. `Compagni` non è nel menu del rappresentante: maglia, taglia e ruolo si assegnano nella rosa, unica fonte di verità (stato iscrizione, certificato, pubblicabilità). Il giocatore senza ruolo rappresentante continua a vedere i compagni in `/area/squadra` senza stato medico.
 
 Nessuna voce “apri certificato”. Pagamento squadra se `paymentMode` TEAM/BOTH resta sulla rosa.
 
@@ -142,6 +143,6 @@ Pagine pubbliche con il contenuto della **versione corrente** del file in `conte
 
 ## 6. Dati in pagina squadra (giocatore)
 
-Visibili: nome squadra, logo, competizione, edizione, nome referente (se previsto), elenco compagni con **nome e cognome** + eventuale ruolo/numero maglia.
+Visibili: nome squadra, logo, competizione, edizione, nome referente (se previsto), elenco compagni con **nome e cognome** e, se inseriti, taglia, ruolo e numero maglia. Il referente iscritto come giocatore compare tra i compagni.
 
-Non visibili: email, telefono, CF, età esatta, taglia maglia, documenti, **stato certificato**, pagamenti altrui, consensi altrui. Taglia e numero maglia dei giocatori stanno sulla rosa del rappresentante (`/squadra`), non sulla vista compagni. Lo stato medico resta lì.
+Non visibili: email, telefono, CF, età esatta, documenti, **stato certificato**, pagamenti altrui, consensi altrui. Lo stato medico resta sulla rosa del rappresentante (`/squadra`). Lo staff tecnico non ha taglia né numero.

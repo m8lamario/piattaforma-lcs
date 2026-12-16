@@ -79,7 +79,8 @@ Il giocatore entra **solo con il link della propria squadra**, indica la propria
 - Accedere a `/lega` dopo attivazione, sulla sola edizione assegnata.
 - Vedere le scuole di quell’edizione. I conteggi di avanzamento restano sui giocatori `PLAYER`.
 - Vedere, in due elenchi distinti, i giocatori `PLAYER` e lo staff tecnico `STAFF`. Per i giocatori: stato iscrizione, stato medico sintetico e stato pagamento sintetico. Per lo staff: stato iscrizione e stato pagamento. Il certificato non è richiesto e non compare.
-- Esportare CSV delle stesse informazioni, con una colonna ruolo. Per lo staff la documentazione è «Non richiesto». Non aprire file medici, recapiti, CF, tutori, importi o ricevute. Non modificare rose, pagamenti o documenti.
+- Esportare CSV delle stesse informazioni, con una colonna ruolo. Per lo staff la documentazione è «Non richiesto».
+- Esportare Excel delle rose (`/lega/export/rose`): un foglio per scuola, colonne nome, cognome, squadra, taglia, numero maglia e ruolo. Solo giocatori `PLAYER` attivi; celle vuote se un dato non è stato inserito. Dalla scheda scuola lo stesso file con il solo foglio di quella scuola. Non aprire file medici, recapiti, CF, tutori, importi o ricevute. Non modificare rose, pagamenti o documenti.
 - Vedere le richieste di accesso scuola della propria edizione, con i recapiti del richiedente, e approvarle o rifiutarle. L’approvazione crea squadra e account rappresentante. Può reinviare il link di attivazione finché l’account non ha una password.
 - Salvare l’hub sul dispositivo dal pulsante in panoramica. L’app installata non conserva una copia offline dei dati.
 
@@ -91,7 +92,7 @@ Il giocatore entra **solo con il link della propria squadra**, indica la propria
 - Estensione futura: colonna `metadata Json` su `PlayerProfile` + eventuali colonne tipizzate. Non si riscrive l’architettura per un campo nuovo.
 - Giocatori già iscritti senza `shirtSize`: al prossimo accesso `PERSONAL_DATA` torna da completare (avviso in dashboard, wizard bloccato su `dati`) senza toccare pagamenti, consensi o certificato. Chi ha già una taglia valida non la reinserisce.
 
-Campi **non** mostrati ai compagni di squadra: CF, email, telefono, data di nascita completa, taglia maglia, documenti, consensi.
+Campi **non** mostrati ai compagni di squadra: CF, email, telefono, data di nascita completa, documenti, consensi. Taglia, numero maglia e ruolo compaiono se sono stati inseriti.
 
 ## 9. Minori
 
@@ -137,7 +138,7 @@ Checklist con voci complete / da fare / attenzione / non applicabile e copy che 
 
 ## 14. Squadra
 
-Pagina squadra: nome, logo, competizione/edizione, info principali, referente, componenti con dati minimi (nome, eventuale ruolo in campo/numero maglia se presenti). Niente PII superflua.
+Pagina squadra: nome, logo, competizione/edizione, info principali, referente, componenti con dati minimi (nome e, se inseriti, taglia, ruolo in campo e numero maglia). Niente PII superflua.
 
 ## 15. Lingua e brand
 

@@ -15,6 +15,12 @@ export function TeammatesList({ rows }: { rows: TeammateRow[] }) {
           <li key={row.userId} className={styles.item}>
             <Avatar name={name} />
             <span className={styles.name}>{name}</span>
+            {row.shirtSize ? (
+              <span className={styles.size}>
+                <span className="srOnly">{it.rosterShirtSize} </span>
+                {row.shirtSize}
+              </span>
+            ) : null}
             {row.rosterRole ? <span className={styles.role}>{row.rosterRole}</span> : null}
             {row.jerseyNumber ? (
               <span className={styles.jersey}>

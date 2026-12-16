@@ -1,4 +1,5 @@
 import type { PublicationFlags } from "@/features/consents/domain/boxes";
+import { isValidShirtSize } from "@/features/players/domain/shirtSize";
 import { isInactiveRegistrationStatus } from "@/features/registrations/domain/requirements";
 import { staffOccupiesSlot } from "@/features/teams/domain/staff";
 
@@ -288,14 +289,25 @@ export type TeammateRow = {
   userId: string;
   firstName: string;
   lastName: string;
+  shirtSize: string | null;
   jerseyNumber: string | null;
   rosterRole: string | null;
 };
+
+export function teammateIsVisible(input: {
+  membershipRole: string;
+  hasActivePlayerRegistration: boolean;
+}) {
+  if (input.membershipRole === "STAFF") return false;
+  if (input.membershipRole === "PLAYER") return true;
+  return input.hasActivePlayerRegistration;
+}
 
 export function toTeammateRow(input: {
   userId: string;
   firstName: string;
   lastName: string;
+  shirtSize?: string | null;
   jerseyNumber?: string | null;
   rosterRole?: string | null;
 }): TeammateRow {
@@ -303,6 +315,7 @@ export function toTeammateRow(input: {
     userId: input.userId,
     firstName: input.firstName,
     lastName: input.lastName,
+    shirtSize: isValidShirtSize(input.shirtSize) ? input.shirtSize : null,
     jerseyNumber: input.jerseyNumber ?? null,
     rosterRole: input.rosterRole ?? null,
   };

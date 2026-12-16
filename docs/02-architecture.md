@@ -16,6 +16,7 @@ I permessi sono **resource-scoped** (`userId`, `teamId`, `competitionId`, `editi
 | Auth | Auth.js (NextAuth v5) | Sessioni, CSRF, adapter Prisma |
 | DB | PostgreSQL + Prisma 7 | Relazionale, migrate, type-safe |
 | Email / storage / pay / errors | Adapter + stub / live | Resend, R2, Stripe dietro driver env; default stub |
+| Excel rose supervisore | `exceljs` solo in route server | Un `.xlsx` con un foglio per scuola; non entra nel client |
 
 Prisma 7 richiede `prisma.config.ts`, `dotenv` esplicito, driver adapter `@prisma/adapter-pg` e client generato in `/generated` (gitignored; import `@generated/client`). `npm run build` esegue `prisma generate` prima di `next build` (non in `postinstall`: su Vercel `npm install` non ha sempre `DATABASE_URL`). `prisma.config.ts` accetta un URL placeholder solo per il generate; migrate/runtime usano `DATABASE_URL`.
 
@@ -211,12 +212,12 @@ Principio cardine:
 | ADR-020 | `StaffInvite` distinto da `PlayerInvite`; redeem senza Registration |
 | ADR-021 | Stripe webhook fonte di verità; stub confirm solo con `PAYMENT_DRIVER=stub` |
 | ADR-022 | Rate limit su Postgres (`RateLimitHit`), non Map in-process |
-| ADR-023 | Vista compagni senza stato medico; rosa rep con stato certificato |
+| ADR-023 | Vista compagni senza stato medico; taglia, numero maglia e ruolo se inseriti; rosa rep con stato certificato |
 | ADR-024 | Gate wizard sequenziale solo su `PERSONAL_DATA` `todo`; gli altri passi visibili sono apribili; `APPROVED` resta proiezione di tutte le evidenze required |
 | ADR-025 | Team appartiene a una Edition. Registration e Payment non possono citare un’altra Edition: FK composta `(teamId, editionId)` e, per il pagamento individuale, `(registrationId, editionId)`. `UserRole` non ha `editionId`. `Competition.parentId` non è un’edizione. |
 | ADR-026 | Email secondaria: `EmailMessage` / `EmailEvent` / override template; adapter restituisce `providerMessageId`; tracking aperture spendibile; campagna su nuova versione legale solo da azione admin confermata |
 | ADR-027 | Richiesta pubblica scuola (`SchoolRegistrationRequest`) → approvazione `admin:manage` oppure `school_access:review` sull’edizione → User senza password + token di attivazione hashato; `StaffInvite` non copre la scuola assente |
-| ADR-028 | Supervisore di lega: ruolo `LEAGUE_SUPERVISOR`, scope su `LeagueSupervisor.editionId` (una Edition), area `/lega`. `league:read` e `school_access:review` richiedono `resource.editionId` dal record server-side. Può approvare o rifiutare le richieste di accesso della propria edizione. Consulta giocatori e staff tecnico in elenchi distinti, senza file medico e senza stato certificato per lo staff. Nessun pagamento, nessuna modifica di rosa. Account esclusivo, invito con token hashato. |
+| ADR-028 | Supervisore di lega: ruolo `LEAGUE_SUPERVISOR`, scope su `LeagueSupervisor.editionId` (una Edition), area `/lega`. `league:read` e `school_access:review` richiedono `resource.editionId` dal record server-side. Può approvare o rifiutare le richieste di accesso della propria edizione. Consulta giocatori e staff tecnico in elenchi distinti, senza file medico e senza stato certificato per lo staff. Excel rose: un foglio per scuola, taglia/numero/ruolo, solo giocatori attivi. Nessun pagamento, nessuna modifica di rosa. Account esclusivo, invito con token hashato. |
 
 ## 12. Nota audit M0
 
