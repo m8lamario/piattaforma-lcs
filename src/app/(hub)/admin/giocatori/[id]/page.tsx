@@ -14,6 +14,12 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatusChip } from "@/shared/ui/StatusChip";
 import { WithdrawForm } from "@/features/registrations/ui/WithdrawForm";
 import { ResetGuardianAuthorizationForm } from "@/features/admin/ui/ResetGuardianAuthorizationForm";
+import { AdminGuardianEmailResend } from "@/features/admin/ui/AdminGuardianEmailResend";
+import { canAdminResendGuardianAuthorization } from "@/features/consents/domain/guardianAuth";
+import {
+  latestEnrollmentAuthorization,
+  latestPublicationAuthorization,
+} from "@/features/consents/data/guardianAuth";
 import { authorize } from "@/shared/authz/authorize";
 import { requireStaff } from "@/shared/authz/requireStaff";
 import { shirtSizeLabel } from "@/features/players/domain/shirtSize";
@@ -34,6 +40,16 @@ export default async function AdminPlayerPage({ params }: Props) {
   ]);
   if (!profile) notFound();
   const registration = profile.registrations[0];
+  const primaryGuardian =
+    profile.guardians.find((row) => row.kind !== "SECONDARY") ?? profile.guardians[0] ?? null;
+  const secondaryGuardian = profile.guardians.find((row) => row.kind === "SECONDARY") ?? null;
+  const [enrollmentAuth, publicationAuth] = registration
+    ? await Promise.all([
+        latestEnrollmentAuthorization(registration.id),
+        latestPublicationAuthorization(registration.id),
+      ])
+    : [null, null];
+  const canResendGuardianEmail = authorize(actor, "platform:admin").allow;
   const document = registration?.documents[0];
   const canUploadForPlayer = Boolean(
     registration &&
@@ -79,9 +95,22 @@ export default async function AdminPlayerPage({ params }: Props) {
                 {it.shirtSize}: <strong>{shirtSizeLabel(profile.shirtSize) ?? profile.shirtSize ?? "—"}</strong>
               </p>
             )}
-            {profile.guardians[0] ? (
+            {primaryGuardian ? (
               <p className={styles.meta}>
-                {it.guardianTitle}: <strong>{profile.guardians[0].firstName} {profile.guardians[0].lastName}</strong> · {profile.guardians[0].email}
+                {it.guardianTitle}:{" "}
+                <strong>
+                  {primaryGuardian.firstName} {primaryGuardian.lastName}
+                </strong>{" "}
+                · {primaryGuardian.email}
+              </p>
+            ) : null}
+            {secondaryGuardian ? (
+              <p className={styles.meta}>
+                {it.guardianAdminResendSecondary}:{" "}
+                <strong>
+                  {secondaryGuardian.firstName} {secondaryGuardian.lastName}
+                </strong>{" "}
+                · {secondaryGuardian.email}
               </p>
             ) : null}
             {registration ? (
@@ -189,6 +218,44 @@ export default async function AdminPlayerPage({ params }: Props) {
                   existingFilename={document?.originalFilename ?? null}
                 />
               ) : null}
+            </div>
+          ) : null}
+
+          {registration &&
+          registration.status !== "WITHDRAWN" &&
+          registration.status !== "REMOVED" &&
+          canResendGuardianEmail &&
+          (primaryGuardian?.email || secondaryGuardian?.email) ? (
+            <div className={styles.sideCard}>
+              <AdminGuardianEmailResend
+                registrationId={registration.id}
+                profileId={id}
+                primary={
+                  primaryGuardian?.email
+                    ? {
+                        kind: "enrollment",
+                        title: it.guardianAdminResendPrimary,
+                        name: `${primaryGuardian.firstName} ${primaryGuardian.lastName}`.trim(),
+                        email: primaryGuardian.email,
+                        canSend: canAdminResendGuardianAuthorization(enrollmentAuth?.status),
+                        unavailableHint: it.guardianAdminResendPrimaryUnavailable,
+                      }
+                    : null
+                }
+                secondary={
+                  secondaryGuardian?.email
+                    ? {
+                        kind: "publication",
+                        title: it.guardianAdminResendSecondary,
+                        name: `${secondaryGuardian.firstName} ${secondaryGuardian.lastName}`.trim(),
+                        email: secondaryGuardian.email,
+                        canSend:
+                          canAdminResendGuardianAuthorization(publicationAuth?.status) ||
+                          enrollmentAuth?.status === "AUTHORIZED",
+                      }
+                    : null
+                }
+              />
             </div>
           ) : null}
 

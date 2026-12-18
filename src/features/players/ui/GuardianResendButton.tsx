@@ -4,7 +4,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { resendGuardianAuthorizationAction } from "@/features/players/actions";
 import type { UserEmailDeliveryState } from "@/features/emails/domain/delivery";
-import { Button } from "@/shared/ui/Button";
+import { TUTORE_SECONDARY_HREF } from "@/features/registrations/ui/wizardCopy";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { ActionError } from "@/shared/ui/ActionError";
 import { it } from "@/shared/i18n/it";
 import styles from "./GuardianResendButton.module.css";
@@ -42,7 +43,17 @@ export function GuardianResendButton({ target }: Props) {
 
   const error = state && "error" in state ? state : null;
 
-  if (target.deliveryState === "undeliverable") return null;
+  const label = target.kind === "publication" ? it.guardianSendSecondaryAction : it.emailResendAction;
+
+  if (target.deliveryState === "undeliverable") {
+    return (
+      <div className={styles.wrap}>
+        <ButtonLink href={TUTORE_SECONDARY_HREF} variant="quiet" icon="mail" className={styles.button}>
+          {it.guardianEmailFixAndSendCta}
+        </ButtonLink>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.wrap}>
@@ -55,9 +66,9 @@ export function GuardianResendButton({ target }: Props) {
           className={styles.button}
           disabled={pending || blocked}
           aria-busy={pending}
-          aria-label={`${it.emailResendAction}. ${it.emailResendRemainingCompact.replace("{count}", String(target.remainingResends))}`}
+          aria-label={`${label}. ${it.emailResendRemainingCompact.replace("{count}", String(target.remainingResends))}`}
         >
-          {pending ? it.emailResendingAction : it.emailResendAction}
+          {pending ? it.emailResendingAction : label}
         </Button>
       </form>
       <span className={styles.remaining}>

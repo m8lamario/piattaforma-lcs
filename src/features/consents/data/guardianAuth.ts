@@ -7,6 +7,7 @@ import {
   enrollmentNeedsG3,
   enrollmentRequiredCodes,
   enrollmentBoxCodes,
+  canAdminResendGuardianAuthorization,
   inspectGuardianLink,
   isOpenAuthorizationStatus,
   latestGuardianDecisions,
@@ -924,9 +925,10 @@ export async function latestPublicationAuthorization(registrationId: string) {
   });
 }
 
-export async function resendPublicationAuthorization(input: {
+export async function sendPublicationAuthorization(input: {
   registrationId: string;
   playerUserId: string;
+  mode: "reissue" | "resend";
 }) {
   const authorization = await prisma.guardianAuthorization.findFirst({
     where: {
@@ -937,15 +939,50 @@ export async function resendPublicationAuthorization(input: {
     orderBy: { requestedAt: "desc" },
     include: { guardian: true },
   });
+
   if (!authorization?.guardian.email) {
-    return { ok: false as const, reason: "not_found" as const };
+    if (input.mode !== "reissue") {
+      return { ok: false as const, reason: "not_found" as const };
+    }
+    const latest = await latestPublicationAuthorization(input.registrationId);
+    if (latest?.status === "AUTHORIZED") {
+      return { ok: false as const, reason: "not_found" as const };
+    }
+    const registration = await prisma.registration.findUnique({
+      where: { id: input.registrationId },
+      include: {
+        playerProfile: {
+          include: { guardians: { where: { kind: "SECONDARY" } } },
+        },
+        team: { include: { edition: { include: { competition: true } } } },
+      },
+    });
+    const secondary = registration?.playerProfile.guardians[0];
+    if (!registration || !secondary?.email) {
+      return { ok: false as const, reason: "not_found" as const };
+    }
+    const requested = await requestPublicationAuthorization({
+      registrationId: input.registrationId,
+      playerProfileId: registration.playerProfile.id,
+      playerUserId: input.playerUserId,
+      guardianId: secondary.id,
+      guardianEmail: secondary.email,
+      playerName: `${registration.playerProfile.firstName} ${registration.playerProfile.lastName}`.trim(),
+      tournamentName: `${registration.team.edition.competition.name} — ${registration.team.edition.name}`,
+    });
+    const next = await loadUserEmailDelivery(
+      USER_EMAIL_OPS.guardianPublication(requested.authorizationId, secondary.email),
+    );
+    return { ok: true as const, authorizationId: requested.authorizationId, delivery: next };
   }
 
-  const delivery = await loadUserEmailDelivery(
-    USER_EMAIL_OPS.guardianPublication(authorization.id, authorization.guardian.email),
-  );
-  if (!delivery.decision.allow) {
-    return { ok: false as const, reason: delivery.decision.reason, delivery };
+  if (input.mode === "resend") {
+    const delivery = await loadUserEmailDelivery(
+      USER_EMAIL_OPS.guardianPublication(authorization.id, authorization.guardian.email),
+    );
+    if (!delivery.decision.allow) {
+      return { ok: false as const, reason: delivery.decision.reason, delivery };
+    }
   }
 
   const registration = await prisma.registration.findUnique({
@@ -969,7 +1006,10 @@ export async function resendPublicationAuthorization(input: {
   });
 
   const dispatched = await dispatchOutboundEmail({
-    idempotencyKey: userEmailResendIdempotencyKey(`guardian-publication:${issued.row.id}`),
+    idempotencyKey:
+      input.mode === "resend"
+        ? userEmailResendIdempotencyKey(`guardian-publication:${issued.row.id}`)
+        : `guardian-publication:${issued.row.id}`,
     purpose: "CONSENT_C1",
     templateKey: "CONSENT_C1",
     to: authorization.guardian.email,
@@ -993,6 +1033,138 @@ export async function resendPublicationAuthorization(input: {
     USER_EMAIL_OPS.guardianPublication(authorization.id, authorization.guardian.email),
   );
   return { ok: true as const, authorizationId: authorization.id, delivery: next };
+}
+
+export async function resendPublicationAuthorization(input: {
+  registrationId: string;
+  playerUserId: string;
+}) {
+  return sendPublicationAuthorization({ ...input, mode: "resend" });
+}
+
+export async function adminResendGuardianLink(input: {
+  registrationId: string;
+  actorUserId: string;
+  kind: "enrollment" | "publication";
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}) {
+  const registration = await prisma.registration.findUnique({
+    where: { id: input.registrationId },
+    include: {
+      playerProfile: {
+        select: {
+          id: true,
+          userId: true,
+          firstName: true,
+          lastName: true,
+          guardians: true,
+        },
+      },
+      team: { include: { edition: { include: { competition: true } } } },
+    },
+  });
+  if (!registration) return { ok: false as const, reason: "not_found" as const };
+  if (isTerminalRegistrationStatus(registration.status)) {
+    return { ok: false as const, reason: "withdrawn" as const };
+  }
+
+  const playerName = `${registration.playerProfile.firstName} ${registration.playerProfile.lastName}`.trim();
+  const tournamentName = `${registration.team.edition.competition.name} — ${registration.team.edition.name}`;
+  const authorizationType: GuardianAuthorizationType =
+    input.kind === "publication" ? "PUBLICATION" : "ENROLLMENT";
+
+  let authorization = await prisma.guardianAuthorization.findFirst({
+    where: { registrationId: input.registrationId, authorizationType },
+    orderBy: { requestedAt: "desc" },
+    include: { guardian: true },
+  });
+
+  if (input.kind === "publication" && !canAdminResendGuardianAuthorization(authorization?.status)) {
+    const secondary = registration.playerProfile.guardians.find((row) => row.kind === "SECONDARY");
+    const enrollment = await latestEnrollmentAuthorization(input.registrationId);
+    if (!secondary?.email || enrollment?.status !== "AUTHORIZED") {
+      return { ok: false as const, reason: "not_found" as const };
+    }
+    const versions = await getCurrentLegalVersions([MEDIA_RELEASE_SLUG]);
+    authorization = await prisma.guardianAuthorization.create({
+      data: {
+        guardianId: secondary.id,
+        playerProfileId: registration.playerProfile.id,
+        registrationId: input.registrationId,
+        authorizationType: "PUBLICATION",
+        status: "PENDING",
+        legalDocumentVersionId: versions[0]?.id ?? null,
+      },
+      include: { guardian: true },
+    });
+  }
+
+  if (!authorization?.guardian.email || !canAdminResendGuardianAuthorization(authorization.status)) {
+    return { ok: false as const, reason: "not_found" as const };
+  }
+
+  const purpose: GuardianLinkPurpose = input.kind === "publication" ? "PUBLICATION" : "AUTHORIZE";
+  const issued = await issueLinkToken({
+    purpose,
+    guardianId: authorization.guardianId,
+    playerProfileId: authorization.playerProfileId,
+    registrationId: input.registrationId,
+    authorizationId: authorization.id,
+  });
+  await prisma.guardianAuthorization.update({
+    where: { id: authorization.id },
+    data: { tokenId: issued.row.id },
+  });
+
+  const dispatched = await dispatchOutboundEmail({
+    idempotencyKey: `admin-resend:guardian-${input.kind}:${issued.row.id}`,
+    purpose: input.kind === "publication" ? "CONSENT_C1" : "GUARDIAN_AUTHORIZE",
+    templateKey: input.kind === "publication" ? "CONSENT_C1" : "GUARDIAN_AUTHORIZE",
+    to: authorization.guardian.email,
+    userId: registration.playerProfile.userId,
+    recipientKind: "GUARDIAN",
+    variables: {
+      title: input.kind === "publication" ? it.emailC1Subject : it.emailGuardianAuthorizeSubject,
+      playerName,
+      teamName: tournamentName,
+      confirmUrl: guardianAuthorizeUrl(issued.token),
+      scadenza: formatExpiry(issued.row.expiresAt),
+      summary: input.kind === "publication" ? it.emailPublicationSummary : it.emailGuardianAuthorizeSummary,
+    },
+    sourceEntityType: "GuardianAuthorization",
+    sourceEntityId: authorization.id,
+    actorUserId: input.actorUserId,
+  });
+  await writeAuditLog({
+    actorUserId: input.actorUserId,
+    actorKind: "USER",
+    actorRole: "ADMIN",
+    guardianId: authorization.guardianId,
+    authorizationId: authorization.id,
+    action: "GUARDIAN_RESEND",
+    entityType: "GuardianAuthorization",
+    entityId: authorization.id,
+    metadata: {
+      type: authorizationType,
+      status: authorization.status,
+      kind: input.kind,
+      emailStatus: dispatched.status,
+    },
+    ipAddress: input.ipAddress,
+    userAgent: input.userAgent,
+  });
+
+  if (dispatched.status === "FAILED") {
+    return { ok: false as const, reason: "failed" as const, authorizationId: authorization.id };
+  }
+
+  return {
+    ok: true as const,
+    authorizationId: authorization.id,
+    email: authorization.guardian.email,
+    kind: input.kind,
+  };
 }
 
 export async function resetEnrollmentAuthorization(input: {

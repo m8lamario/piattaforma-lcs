@@ -10,6 +10,7 @@ import {
   latestGuardianDecisions,
   publicationBoxCodes,
   selfAsGuardianReason,
+  canAdminResendGuardianAuthorization,
 } from "./guardianAuth";
 
 describe("selfAsGuardianReason", () => {
@@ -205,6 +206,17 @@ describe("inspectGuardianLink", () => {
         now,
       }),
     ).toBeNull();
+  });
+});
+
+describe("canAdminResendGuardianAuthorization", () => {
+  it("consente il reinvio admin sugli stati ancora apribili", () => {
+    expect(canAdminResendGuardianAuthorization("PENDING")).toBe(true);
+    expect(canAdminResendGuardianAuthorization("OPENED")).toBe(true);
+    expect(canAdminResendGuardianAuthorization("AUTHORIZED")).toBe(true);
+    expect(canAdminResendGuardianAuthorization("REFUSED")).toBe(true);
+    expect(canAdminResendGuardianAuthorization("REVOKED")).toBe(false);
+    expect(canAdminResendGuardianAuthorization("SUPERSEDED")).toBe(false);
   });
 });
 

@@ -1560,6 +1560,11 @@ export const it = {
   guardianResendSecondaryTitle: "Email all’altro genitore",
   guardianResendSecondaryHelp:
     "Se il messaggio non arriva, puoi inviarlo di nuovo o correggere l’indirizzo dell’altro genitore nel modulo.",
+  guardianSendSecondaryAction: "Invia all’altro genitore",
+  guardianSendSecondaryWaiting:
+    "L’indirizzo si salva ora. Il link parte dopo la conferma del genitore o tutore indicato sopra.",
+  guardianSendSecondarySent: "Email inviata a {email}.",
+  guardianEmailFixAndSendCta: "Correggi e invia",
   guardianEmailUndeliverablePrimary:
     "L’email del genitore ({email}) non è raggiungibile. Correggila per inviare di nuovo il link.",
   guardianEmailUndeliverableSecondary:
@@ -1791,6 +1796,16 @@ export const it = {
   guardianLinkSummary: "Scelte attuali",
   guardianLinkEdit: "Modifica scelte",
   guardianLinkAmendHelp: "Puoi correggere autorizzazione e liberatorie finché il link non scade. Lo storico precedente resta.",
+  guardianAdminResendTitle: "Reinvio email ai genitori",
+  guardianAdminResendHelp:
+    "Invia un nuovo link al genitore indicato, senza reimpostare le scelte già registrate. Il reinvio del giocatore resta distinto e con i suoi limiti.",
+  guardianAdminResendPrimary: "Contatto principale",
+  guardianAdminResendSecondary: "Altro genitore",
+  guardianAdminResendSubmit: "Invia il link",
+  guardianAdminResendPending: "Invio…",
+  guardianAdminResendDone: "Email inviata a {email}.",
+  guardianAdminResendUnavailable: "Il link si può inviare dopo l’autorizzazione del contatto principale.",
+  guardianAdminResendPrimaryUnavailable: "Non c’è ancora una richiesta di autorizzazione da reinviare.",
   guardianResetTitle: "Autorizzazione genitore",
   guardianResetHelp:
     "Riporta l’autorizzazione in attesa e invia un nuovo link al genitore. Le scelte già registrate restano nello storico. Se era già accettata, il ragazzo non risulta autorizzato finché il genitore non conferma di nuovo.",

@@ -149,8 +149,23 @@ export default async function WizardStepPage({ params }: Props) {
               secondLastName: workspace.secondGuardian?.lastName ?? "",
               secondEmail: workspace.secondGuardian?.email ?? "",
             }}
+            publicationOpen={pendingOtherParent}
+            secondaryDelivery={
+              guardianEmails?.secondaryPanel
+                ? {
+                    email: guardianEmails.secondaryPanel.email,
+                    deliveryState: guardianEmails.secondaryPanel.delivery.state,
+                    remainingResends: guardianEmails.secondaryPanel.delivery.remainingResends,
+                    contactSupport: guardianEmails.secondaryPanel.delivery.contactSupport,
+                    resendAvailableAt:
+                      guardianEmails.secondaryPanel.delivery.resendAvailableAt?.toISOString() ?? null,
+                  }
+                : null
+            }
           />
-          {guardianEmails ? <GuardianEmailAlert notices={guardianEmails.notices} here /> : null}
+          {guardianEmails ? (
+            <GuardianEmailAlert notices={guardianEmails.notices.filter((notice) => notice.kind === "primary")} here />
+          ) : null}
           {guardianEmails?.primaryPanel ? (
             <GuardianEmailPanel
               email={guardianEmails.primaryPanel.email}
@@ -158,16 +173,6 @@ export default async function WizardStepPage({ params }: Props) {
               remainingResends={guardianEmails.primaryPanel.delivery.remainingResends}
               contactSupport={guardianEmails.primaryPanel.delivery.contactSupport}
               resendAvailableAt={guardianEmails.primaryPanel.delivery.resendAvailableAt?.toISOString() ?? null}
-            />
-          ) : null}
-          {guardianEmails?.secondaryPanel ? (
-            <GuardianEmailPanel
-              kind="publication"
-              email={guardianEmails.secondaryPanel.email}
-              deliveryState={guardianEmails.secondaryPanel.delivery.state}
-              remainingResends={guardianEmails.secondaryPanel.delivery.remainingResends}
-              contactSupport={guardianEmails.secondaryPanel.delivery.contactSupport}
-              resendAvailableAt={guardianEmails.secondaryPanel.delivery.resendAvailableAt?.toISOString() ?? null}
             />
           ) : null}
         </>
