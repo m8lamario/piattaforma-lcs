@@ -27,7 +27,7 @@ import { isRegistrationWindowOpen, type EditionWindow } from "@/features/registr
 import { medicalKindLabel, type MedicalCertificateKind } from "@/features/documents/domain/medicalRequirement";
 import { ChecklistLinks } from "./ChecklistLinks";
 import { dashboardChecklistTone } from "./dashboardChecklist";
-import { REQUIREMENT_STEP } from "./wizardCopy";
+import { REQUIREMENT_STEP, TUTORE_SECONDARY_HREF } from "./wizardCopy";
 import fields from "@/shared/ui/form.module.css";
 import styles from "./Dashboard.module.css";
 
@@ -151,8 +151,11 @@ export function RegistrationDashboard({
               : hero.code === "DONE"
                 ? it.heroPendingNow
                 : heroText(hero, medicalStatus, { authorization: guardianAuthorization, notices: bounceNotices });
+  const secondaryBounce = bounceNotices.some((notice) => notice.kind === "secondary");
   const continueHref = guardianMailProblem
-    ? "/area/registrazione/tutore"
+    ? secondaryBounce
+      ? TUTORE_SECONDARY_HREF
+      : "/area/registrazione/tutore"
     : checklistDoneButNotEligible ||
         (rosterLocked && (hrefStep === "dati" || hrefStep === "tutore"))
       ? "/area/registrazione/certificato"
@@ -242,7 +245,13 @@ export function RegistrationDashboard({
 
       <GuardianEmailAlert
         notices={bounceNotices}
-        href={bounceNotices.length > 0 ? "/area/registrazione/tutore" : undefined}
+        href={
+          bounceNotices.length > 0
+            ? secondaryBounce
+              ? TUTORE_SECONDARY_HREF
+              : "/area/registrazione/tutore"
+            : undefined
+        }
       />
 
       {category === "PLAYER" && medicalCertificateKind ? (

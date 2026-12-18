@@ -192,8 +192,7 @@ export async function getPlayerAdmin(profileId: string) {
       user: { select: { id: true, email: true, emailVerified: true, lifecycleStatus: true } },
       guardians: {
         orderBy: { createdAt: "asc" },
-        take: 1,
-        select: { firstName: true, lastName: true, email: true },
+        select: { firstName: true, lastName: true, email: true, kind: true },
       },
       registrations: {
         orderBy: { createdAt: "desc" },

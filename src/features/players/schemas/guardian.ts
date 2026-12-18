@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { GUARDIAN_RELATIONSHIPS } from "@/features/players/domain/personal";
 import { isValidItalianPhone, normalizePhone } from "@/features/players/domain/phone";
-import { saveIntentSchema } from "./personal";
+
+export const guardianSaveIntentSchema = z.enum(["continue", "exit", "send_secondary"]);
 
 export const guardianSchema = z
   .object({
@@ -25,7 +26,7 @@ export const guardianSchema = z
     secondFirstName: z.string().trim().max(80).optional(),
     secondLastName: z.string().trim().max(80).optional(),
     secondEmail: z.string().trim().optional(),
-    intent: saveIntentSchema,
+    intent: guardianSaveIntentSchema,
   })
   .superRefine((value, ctx) => {
     if (value.g3 !== "OTHER_PARENT") return;

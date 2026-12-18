@@ -44,7 +44,10 @@ import { anonymizeSchoolAccount, deleteSchoolAccount } from "@/features/admin/da
 import { appOrigin } from "@/shared/config/app";
 import { parseEuroToCents, parseStaffFeeCents } from "@/features/payments/domain/fees";
 import { saveEditionDefaultFees, saveTeamFeeOverrides } from "@/features/admin/data/team-fees";
-import { resetEnrollmentAuthorization } from "@/features/consents/data/guardianAuth";
+import {
+  adminResendGuardianLink,
+  resetEnrollmentAuthorization,
+} from "@/features/consents/data/guardianAuth";
 import { realignOpenDocumentsForEdition } from "@/features/documents/data/inspect";
 import { parseMedicalCertificateKind } from "@/features/documents/domain/medicalRequirement";
 import { it } from "@/shared/i18n/it";
@@ -559,6 +562,39 @@ export async function saveTeamFeesAction(
   revalidatePath("/area");
   revalidatePath("/squadra");
   return { saved: true as const };
+}
+
+export async function adminResendGuardianEmailAction(
+  _prev: ActionFailure | { sent: true; email: string; kind: "enrollment" | "publication" } | undefined,
+  formData: FormData,
+): Promise<ActionFailure | { sent: true; email: string; kind: "enrollment" | "publication" }> {
+  const { session, actor } = await requireAdminActor();
+  if (!authorize(actor, "platform:admin").allow) return fail("FORBIDDEN_RESOURCE");
+  const registrationId = String(formData.get("registrationId") ?? "");
+  const profileId = String(formData.get("profileId") ?? "");
+  const kind = String(formData.get("kind") ?? "") === "publication" ? "publication" : "enrollment";
+  if (!registrationId) return failValidation();
+  const rateKey = await clientKey(`guardian-admin-resend:${session.user.id}`);
+  if (!(await consumeRateLimit(rateKey, RATE_LIMITS.consentWrite.limit, RATE_LIMITS.consentWrite.windowMs))) {
+    return fail("RATE_LIMITED");
+  }
+  const trace = await userAgentAndIp();
+  const result = await adminResendGuardianLink({
+    registrationId,
+    actorUserId: session.user.id,
+    kind,
+    ...trace,
+  });
+  if (!result.ok) {
+    if (result.reason === "withdrawn") return fail("REGISTRATION_WITHDRAWN");
+    if (result.reason === "failed") return fail("EMAIL_SEND_FAILED");
+    return fail("RESOURCE_NOT_FOUND");
+  }
+  revalidatePath("/admin/giocatori");
+  if (profileId) revalidatePath(`/admin/giocatori/${profileId}`);
+  revalidatePath("/area");
+  revalidatePath("/area/registrazione/tutore");
+  return { sent: true as const, email: result.email, kind: result.kind };
 }
 
 export async function resetGuardianAuthorizationAction(

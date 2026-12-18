@@ -91,6 +91,10 @@ export function isOpenAuthorizationStatus(status: string) {
   return status === "PENDING" || status === "OPENED";
 }
 
+export function canAdminResendGuardianAuthorization(status: string | null | undefined) {
+  return status === "PENDING" || status === "OPENED" || status === "AUTHORIZED" || status === "REFUSED";
+}
+
 export function isAuthorizedStatus(status: string) {
   return status === "AUTHORIZED";
 }

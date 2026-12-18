@@ -13,7 +13,10 @@ import {
   requestEnrollmentAuthorization,
   resendEnrollmentAuthorization,
   resendPublicationAuthorization,
+  sendPublicationAuthorization,
 } from "@/features/consents/data/guardianAuth";
+import { decideSecondaryGuardianSend } from "@/features/consents/domain/secondaryGuardianSend";
+import type { UserEmailDeliveryState } from "@/features/emails/domain/delivery";
 import {
   failUserEmailResend,
   loadUserEmailDelivery,
@@ -37,7 +40,7 @@ import {
   userAgentAndIp,
 } from "@/shared/lib/request-guard";
 
-function redirectAfterSave(intent: "continue" | "exit", current: "dati" | "tutore", checklist: Parameters<typeof nextStepAfter>[1]) {
+function redirectAfterSave(intent: "continue" | "exit", current: "dati" | "tutore", checklist: Parameters<typeof nextStepAfter>[1]): never {
   if (intent === "exit") redirect("/area");
   const next = nextStepAfter(current, checklist);
   redirect(next === "area" ? "/area" : `/area/registrazione/${next}`);
@@ -156,10 +159,15 @@ export async function savePersonalDataAction(
   redirectAfterSave(parsed.data.intent, "dati", updated?.checklist ?? access.workspace.checklist);
 }
 
+export type SaveGuardianResult =
+  | ActionFailure
+  | { sent: true; email: string; delivery: ReturnType<typeof serializeEmailDelivery> }
+  | { saved: true };
+
 export async function saveGuardianAction(
-  _prev: ActionFailure | undefined,
+  _prev: SaveGuardianResult | undefined,
   formData: FormData,
-) {
+): Promise<SaveGuardianResult> {
   const access = await requireWritableRegistration();
   if (access.failure || !access.workspace) {
     return access.failure ?? fail("FORBIDDEN_REGISTRATION_WRITE");
@@ -203,6 +211,14 @@ export async function saveGuardianAction(
   const trace = await userAgentAndIp();
   const previousSecondary = access.workspace.secondGuardian?.email?.trim().toLowerCase() ?? "";
   const nextSecondary = parsed.data.secondEmail?.trim().toLowerCase() ?? "";
+  const previousPublication = await latestPublicationAuthorization(access.workspace.registration.id);
+  let lastDeliveryState: UserEmailDeliveryState | null = null;
+  if (previousPublication && previousSecondary) {
+    const previousDelivery = await loadUserEmailDelivery(
+      USER_EMAIL_OPS.guardianPublication(previousPublication.id, previousSecondary),
+    );
+    lastDeliveryState = previousDelivery.state;
+  }
   let consumeSecondaryEmailCorrection = true;
   if (
     parsed.data.g3 === "OTHER_PARENT" &&
@@ -210,13 +226,9 @@ export async function saveGuardianAction(
     nextSecondary &&
     previousSecondary !== nextSecondary
   ) {
-    const previousPublication = await latestPublicationAuthorization(access.workspace.registration.id);
     if (previousPublication) {
-      const previousDelivery = await loadUserEmailDelivery(
-        USER_EMAIL_OPS.guardianPublication(previousPublication.id, previousSecondary),
-      );
       consumeSecondaryEmailCorrection =
-        previousDelivery.state === "accepted" || previousDelivery.state === "delivered";
+        lastDeliveryState === "accepted" || lastDeliveryState === "delivered";
     } else {
       consumeSecondaryEmailCorrection = false;
     }
@@ -259,6 +271,52 @@ export async function saveGuardianAction(
         tournamentName: `${updated.registration.competitionName} — ${updated.registration.editionName}`,
       });
     }
+
+    const publicationOpen =
+      openAuth?.status === "AUTHORIZED" &&
+      parsed.data.g3 === "OTHER_PARENT" &&
+      previousPublication?.status !== "AUTHORIZED";
+    const decision = decideSecondaryGuardianSend({
+      publicationOpen,
+      fieldEmail: nextSecondary,
+      lastSentEmail: previousSecondary || null,
+      lastDeliveryState,
+      intent: parsed.data.intent,
+    });
+    if (decision === "reissue" || decision === "resend") {
+      const sent = await sendPublicationAuthorization({
+        registrationId: updated.registration.id,
+        playerUserId: access.session.user!.id,
+        mode: decision,
+      });
+      if (!sent.ok) {
+        if (sent.reason === "not_found") return fail("GUARDIAN_AUTHORIZATION_REQUIRED");
+        if (sent.reason === "failed") return fail("EMAIL_SEND_FAILED");
+        if (
+          sent.reason === "cooldown" ||
+          sent.reason === "exhausted" ||
+          sent.reason === "undeliverable" ||
+          sent.reason === "sending" ||
+          sent.reason === "blocked"
+        ) {
+          return failUserEmailResend(sent.reason);
+        }
+        return fail("SYSTEM_UNEXPECTED");
+      }
+      if (parsed.data.intent === "send_secondary") {
+        await writeAuditLog({
+          actorUserId: access.session.user!.id,
+          action: "GUARDIAN_SAVE",
+          entityType: "Guardian",
+          entityId: access.workspace.registration.id,
+          ...trace,
+        });
+        revalidatePath("/area");
+        revalidatePath("/area/registrazione");
+        revalidatePath("/area/registrazione/tutore");
+        return { sent: true, email: nextSecondary, delivery: serializeEmailDelivery(sent.delivery) };
+      }
+    }
   }
 
   await writeAuditLog({
@@ -271,7 +329,15 @@ export async function saveGuardianAction(
 
   revalidatePath("/area");
   revalidatePath("/area/registrazione");
-  redirectAfterSave(parsed.data.intent, "tutore", updated?.checklist ?? access.workspace.checklist);
+  revalidatePath("/area/registrazione/tutore");
+  if (parsed.data.intent === "send_secondary") {
+    return { saved: true };
+  }
+  return redirectAfterSave(
+    parsed.data.intent === "exit" ? "exit" : "continue",
+    "tutore",
+    updated?.checklist ?? access.workspace.checklist,
+  );
 }
 
 export async function resendGuardianAuthorizationAction(

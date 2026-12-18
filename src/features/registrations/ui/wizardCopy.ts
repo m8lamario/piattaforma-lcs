@@ -63,3 +63,5 @@ export function requirementLead(code: ChecklistItem["code"]) {
 export function requirementHref(code: ChecklistItem["code"]) {
   return `/area/registrazione/${REQUIREMENT_STEP[code]}`;
 }
+
+export const TUTORE_SECONDARY_HREF = "/area/registrazione/tutore#altro-genitore";

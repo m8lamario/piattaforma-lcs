@@ -340,4 +340,137 @@ describe.skipIf(!hasDatabase)("autorizzazione genitore sul database", () => {
       { status: "REFUSED", usedAt: new Date() },
     );
   });
+
+  it("correzione email dell’altro genitore: invia CONSENT_C1 al nuovo indirizzo e invalida il token precedente", async () => {
+    const prisma = await client();
+    const { sendPublicationAuthorization } = await import("./guardianAuth");
+    await withFixture(async (ctx) => {
+      const profile = await prisma.playerProfile.findFirst({ where: { userId: ctx.playerUserId } });
+      expect(profile).toBeTruthy();
+      if (!profile) return;
+      const oldEmail = `papa-${ctx.registrationId.slice(0, 8)}@example.test`;
+      const newEmail = `nuovo-${ctx.registrationId.slice(0, 8)}@example.test`;
+      const secondary = await prisma.guardian.create({
+        data: {
+          playerProfileId: profile.id,
+          firstName: "Paolo",
+          lastName: "Bianchi",
+          relationship: "GENITORE",
+          email: oldEmail,
+          kind: "SECONDARY",
+        },
+      });
+      const publication = await prisma.guardianAuthorization.create({
+        data: {
+          guardianId: secondary.id,
+          playerProfileId: profile.id,
+          registrationId: ctx.registrationId,
+          authorizationType: "PUBLICATION",
+          status: "PENDING",
+        },
+      });
+      const oldToken = createInviteToken();
+      const oldTokenRow = await prisma.guardianLinkToken.create({
+        data: {
+          tokenHash: hashInviteToken(oldToken),
+          purpose: "PUBLICATION",
+          guardianId: secondary.id,
+          playerProfileId: profile.id,
+          registrationId: ctx.registrationId,
+          authorizationId: publication.id,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        },
+      });
+      await prisma.guardianAuthorization.update({
+        where: { id: publication.id },
+        data: { tokenId: oldTokenRow.id },
+      });
+      await prisma.emailMessage.create({
+        data: {
+          idempotencyKey: `guardian-publication:${oldTokenRow.id}`,
+          purpose: "CONSENT_C1",
+          templateKey: "CONSENT_C1",
+          toAddress: oldEmail,
+          fromAddress: "noreply@example.test",
+          subject: "Pubblicazione",
+          textBody: "Link precedente",
+          provider: "test",
+          status: "SENT",
+          sourceEntityType: "GuardianAuthorization",
+          sourceEntityId: publication.id,
+          userId: ctx.playerUserId,
+          recipientKind: "GUARDIAN",
+        },
+      });
+
+      await prisma.guardian.update({ where: { id: secondary.id }, data: { email: newEmail } });
+      const sent = await sendPublicationAuthorization({
+        registrationId: ctx.registrationId,
+        playerUserId: ctx.playerUserId,
+        mode: "reissue",
+      });
+      expect(sent.ok || ("reason" in sent && sent.reason === "failed")).toBe(true);
+
+      const messages = await prisma.emailMessage.findMany({
+        where: {
+          purpose: "CONSENT_C1",
+          sourceEntityId: publication.id,
+        },
+        orderBy: { queuedAt: "asc" },
+      });
+      expect(messages.some((row) => row.toAddress === newEmail)).toBe(true);
+      expect(
+        messages
+          .filter((row) => row.toAddress === oldEmail)
+          .every((row) => row.idempotencyKey === `guardian-publication:${oldTokenRow.id}`),
+      ).toBe(true);
+
+      const previous = await prisma.guardianLinkToken.findUnique({ where: { id: oldTokenRow.id } });
+      expect(previous?.usedAt).not.toBeNull();
+      const live = await prisma.guardianLinkToken.findFirst({
+        where: {
+          authorizationId: publication.id,
+          purpose: "PUBLICATION",
+          usedAt: null,
+        },
+      });
+      expect(live?.id).not.toBe(oldTokenRow.id);
+    });
+  });
+
+  it("il Super Admin reinvia il link di iscrizione senza reimpostare lo stato", async () => {
+    const prisma = await client();
+    const { adminResendGuardianLink } = await import("./guardianAuth");
+    await withFixture(async (ctx) => {
+      const before = await prisma.guardianAuthorization.findUnique({ where: { id: ctx.authorizationId } });
+      expect(before?.status).toBe("OPENED");
+      const result = await adminResendGuardianLink({
+        registrationId: ctx.registrationId,
+        actorUserId: ctx.adminUserId,
+        kind: "enrollment",
+      });
+      expect(result.ok || ("reason" in result && result.reason === "failed")).toBe(true);
+
+      const after = await prisma.guardianAuthorization.findUnique({
+        where: { id: ctx.authorizationId },
+        include: { currentToken: true },
+      });
+      expect(after?.status).toBe("OPENED");
+      expect(after?.currentToken?.id).not.toBe(ctx.tokenId);
+      expect(after?.currentToken?.usedAt).toBeNull();
+
+      const oldToken = await prisma.guardianLinkToken.findUnique({ where: { id: ctx.tokenId } });
+      expect(oldToken?.usedAt).not.toBeNull();
+
+      const messages = await prisma.emailMessage.findMany({
+        where: { purpose: "GUARDIAN_AUTHORIZE", sourceEntityId: ctx.authorizationId },
+      });
+      expect(messages.length).toBeGreaterThan(0);
+
+      const audit = await prisma.auditLog.findFirst({
+        where: { authorizationId: ctx.authorizationId, action: "GUARDIAN_RESEND" },
+      });
+      expect(audit).toBeTruthy();
+    });
+  });
 });

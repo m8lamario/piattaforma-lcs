@@ -1,11 +1,15 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { saveGuardianAction } from "@/features/players/actions";
 import { GUARDIAN_RELATIONSHIPS, type GuardianRelationship } from "@/features/players/domain/personal";
 import { guardianSchema } from "@/features/players/schemas/guardian";
+import { decideSecondaryGuardianSend } from "@/features/consents/domain/secondaryGuardianSend";
+import { EmailDeliveryStatus } from "@/features/emails/ui/EmailDeliveryStatus";
+import type { UserEmailDeliveryState } from "@/features/emails/domain/delivery";
 import { Button } from "@/shared/ui/Button";
 import { ActionError } from "@/shared/ui/ActionError";
 import { FieldStatus } from "@/shared/ui/FieldStatus";
@@ -25,7 +29,7 @@ type Values = {
   secondFirstName?: string;
   secondLastName?: string;
   secondEmail?: string;
-  intent: "continue" | "exit";
+  intent: "continue" | "exit" | "send_secondary";
 };
 
 const RELATION_LABEL: Record<GuardianRelationship, string> = {
@@ -47,6 +51,14 @@ const FIELD_ORDER = [
   "secondEmail",
 ] as const;
 
+export type SecondaryGuardianDelivery = {
+  email: string;
+  deliveryState: UserEmailDeliveryState;
+  remainingResends: number;
+  contactSupport: boolean;
+  resendAvailableAt: string | null;
+};
+
 type Props = {
   defaults: {
     firstName: string;
@@ -59,10 +71,14 @@ type Props = {
     secondLastName: string;
     secondEmail: string;
   };
+  publicationOpen?: boolean;
+  secondaryDelivery?: SecondaryGuardianDelivery | null;
 };
 
-export function GuardianForm({ defaults }: Props) {
+export function GuardianForm({ defaults, publicationOpen = false, secondaryDelivery = null }: Props) {
+  const router = useRouter();
   const [state, action, pending] = useActionState(saveGuardianAction, undefined);
+  const handled = useRef<object | null>(null);
   const relationship = GUARDIAN_RELATIONSHIPS.includes(defaults.relationship as GuardianRelationship)
     ? (defaults.relationship as GuardianRelationship)
     : "GENITORE";
@@ -84,8 +100,41 @@ export function GuardianForm({ defaults }: Props) {
   });
   const g3Register = form.register("g3");
   const [g3Choice, setG3Choice] = useState<"OTHER_PARENT" | "SOLE" | undefined>(defaults.g3 ?? undefined);
+  const secondEmailValue = form.watch("secondEmail") ?? "";
   const errors = form.formState.errors;
   const showSummary = form.formState.submitCount > 0;
+  const lastSentEmail = secondaryDelivery?.email ?? defaults.secondEmail;
+  const sendDecision = decideSecondaryGuardianSend({
+    publicationOpen,
+    fieldEmail: secondEmailValue,
+    lastSentEmail,
+    lastDeliveryState: secondaryDelivery?.deliveryState ?? null,
+    intent: "send_secondary",
+  });
+  const fieldMatchesSaved =
+    secondEmailValue.trim().toLowerCase() === (lastSentEmail?.trim().toLowerCase() ?? "") &&
+    Boolean(lastSentEmail);
+  const [now] = useState(() => Date.now());
+  const until = secondaryDelivery?.resendAvailableAt
+    ? new Date(secondaryDelivery.resendAvailableAt).getTime()
+    : 0;
+  const waitingCooldown = until > now;
+  const resendBlocked =
+    sendDecision === "resend" &&
+    Boolean(
+      secondaryDelivery &&
+        (secondaryDelivery.deliveryState === "undeliverable" ||
+          secondaryDelivery.remainingResends <= 0 ||
+          secondaryDelivery.deliveryState === "sending" ||
+          waitingCooldown),
+    );
+
+  useEffect(() => {
+    if (!(state && "sent" in state && state.sent)) return;
+    if (handled.current === state) return;
+    handled.current = state;
+    router.refresh();
+  }, [state, router]);
 
   function focusFirstError(formErrors: typeof errors) {
     const ids: Record<(typeof FIELD_ORDER)[number], string> = {
@@ -103,7 +152,7 @@ export function GuardianForm({ defaults }: Props) {
     if (first) document.getElementById(ids[first])?.focus();
   }
 
-  function submit(intent: "continue" | "exit") {
+  function submit(intent: "continue" | "exit" | "send_secondary") {
     void form.handleSubmit(
       (values) => {
         const data = new FormData();
@@ -130,7 +179,12 @@ export function GuardianForm({ defaults }: Props) {
   return (
     <form className={fields.form} noValidate aria-busy={pending} onSubmit={(event) => event.preventDefault()}>
       {showSummary ? <FormErrorSummary messages={fieldMessages(errors)} /> : null}
-      {state?.error ? <ActionError error={state.error} code={state.code} /> : null}
+      {state && "error" in state && state.error ? <ActionError error={state.error} code={state.code} /> : null}
+      {state && "sent" in state && state.sent ? (
+        <p className={`${fields.banner} ${fields.bannerOk}`} role="status">
+          {it.guardianSendSecondarySent.replace("{email}", state.email)}
+        </p>
+      ) : null}
 
       <fieldset className={fields.group}>
         <legend className={fields.legend}>{it.fieldGroupGuardianPerson}</legend>
@@ -317,7 +371,7 @@ export function GuardianForm({ defaults }: Props) {
                 ) : null}
               </div>
             </div>
-            <div className={fields.field}>
+            <div className={fields.field} id="altro-genitore">
               <label className={fields.label} htmlFor="second-email">
                 {it.g3SecondEmail}
               </label>
@@ -333,6 +387,33 @@ export function GuardianForm({ defaults }: Props) {
                 <FieldStatus id="second-email-error" tone="danger">
                   {errors.secondEmail.message}
                 </FieldStatus>
+              ) : null}
+              {sendDecision === "waiting" ? <p className={fields.help}>{it.guardianSendSecondaryWaiting}</p> : null}
+              {publicationOpen && fieldMatchesSaved && secondaryDelivery ? (
+                <EmailDeliveryStatus
+                  compact
+                  state={secondaryDelivery.deliveryState}
+                  remainingResends={secondaryDelivery.remainingResends}
+                  contactSupport={secondaryDelivery.contactSupport}
+                />
+              ) : null}
+              {sendDecision === "reissue" || sendDecision === "resend" ? (
+                <div className={fields.actions}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    icon="mail"
+                    disabled={pending || resendBlocked}
+                    aria-busy={pending}
+                    onClick={() => submit("send_secondary")}
+                  >
+                    {pending
+                      ? it.emailResendingAction
+                      : sendDecision === "resend"
+                        ? it.emailResendAction
+                        : it.guardianSendSecondaryAction}
+                  </Button>
+                </div>
               ) : null}
             </div>
           </>
