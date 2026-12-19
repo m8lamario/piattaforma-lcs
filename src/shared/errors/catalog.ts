@@ -254,6 +254,18 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     403,
     "none",
   ),
+  CONSENT_PLAYER_NOW_ADULT: def(
+    "CONSENTS",
+    "Link o azione genitore dopo i 18 anni.",
+    403,
+    "none",
+  ),
+  CONSENT_MAJORITY_REVIEW_REQUIRED: def(
+    "CONSENTS",
+    "Toggle adulto mentre la revisione 18 anni è ancora aperta.",
+    400,
+    "correct_input",
+  ),
 
   PAYMENT_ALREADY_COMPLETED: def("PAYMENTS", "Già SUCCEEDED utile (player o team). Secondo checkout bloccato.", 409, "none"),
   PAYMENT_IN_PROGRESS: def("PAYMENTS", "Esiste PENDING: si riusa, non si crea un secondo intent.", 409, "retry", {

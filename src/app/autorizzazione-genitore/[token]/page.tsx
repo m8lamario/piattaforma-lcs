@@ -14,6 +14,7 @@ import { CONSENT_BOXES, g3Value, latestChoices } from "@/features/consents/domai
 import { getCurrentLegalVersions } from "@/features/consents/data/legal";
 import { isPartnerBoxVisible } from "@/features/consents/data/partners";
 import { MEDIA_RELEASE_SLUG, privacySlugsFor } from "@/features/consents/domain/pack";
+import { isMinor } from "@/features/players/domain/age";
 import { isWellFormedInviteToken } from "@/features/teams/domain/token";
 import { it } from "@/shared/i18n/it";
 import { parseMedicalCertificateKind } from "@/features/documents/domain/medicalRequirement";
@@ -29,6 +30,20 @@ export default async function GuardianAuthorizePage({ params }: Props) {
   const publication = found ? null : await loadGuardianLink(token, "PUBLICATION");
   const row = found ?? publication;
   if (!row) notFound();
+
+  const birthDate = row.registration.playerProfile.birthDate;
+  if (birthDate && !isMinor(birthDate)) {
+    return (
+      <PublicShell>
+        <main className={styles.main}>
+          <section className={styles.statusCard}>
+            <h1 className={styles.title}>{it.guardianLinkTitle}</h1>
+            <p className={styles.lead}>{it.guardianLinkMajorityBlocked}</p>
+          </section>
+        </main>
+      </PublicShell>
+    );
+  }
 
   if (row.stale === "used") {
     return (

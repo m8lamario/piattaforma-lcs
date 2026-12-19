@@ -149,6 +149,7 @@ describe("template email", () => {
       REGISTRATION_WITHDRAWN: { areaUrl: "https://hub.test/area" },
       REGISTRATION_REMINDER: { link: "https://hub.test/area" },
       MEDICAL_DEADLINE: { areaUrl: "https://hub.test/area" },
+      MAJORITY_NOTICE: { link: "https://hub.test/area/consensi" },
       LEGAL_VERSION_NOTICE: { link: "https://hub.test/area" },
       SCHOOL_ACCESS_APPROVED: {
         firstName: "Anna",

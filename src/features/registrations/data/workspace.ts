@@ -39,10 +39,16 @@ import {
   g3Value,
   latestChoices,
   marketingConfirmed,
-  mediaBoxesRecorded,
-  privacyBoxesComplete,
   publicationFlags,
 } from "@/features/consents/domain/boxes";
+import {
+  effectiveChoiceMap,
+  inheritedAdultDefaults,
+  majorityConsentState,
+  mediaRecordedForMajority,
+  privacyCompleteForMajority,
+  type MajorityConsentState,
+} from "@/features/consents/domain/majority";
 import { prisma } from "@/shared/lib/prisma";
 import { logger } from "@/shared/lib/logger";
 
@@ -151,7 +157,7 @@ const playerWorkspaceSelect = {
   },
   consentChoices: {
     orderBy: { createdAt: "asc" as const },
-    select: { code: true, accepted: true, value: true, createdAt: true },
+    select: { code: true, accepted: true, value: true, createdAt: true, actorKind: true },
   },
   consentTokens: {
     where: { purpose: "MARKETING", usedAt: { not: null } },
@@ -159,9 +165,9 @@ const playerWorkspaceSelect = {
     take: 5,
   },
   authorizations: {
-    where: { authorizationType: "ENROLLMENT" },
+    where: { authorizationType: { in: ["ENROLLMENT", "PUBLICATION"] } },
     orderBy: { requestedAt: "desc" as const },
-    take: 3,
+    take: 6,
     select: { id: true, status: true, guardianId: true, authorizationType: true },
   },
 } satisfies Prisma.RegistrationSelect;
@@ -248,27 +254,36 @@ function toPlayerWorkspace(row: PlayerWorkspaceRow | null, partnersPublished: bo
       },
     ];
   });
-  const choiceMap = latestChoices(
-    consentChoices.map((row) => ({
-      code: row.code,
-      accepted: row.accepted,
-      value: row.value,
-      createdAt: row.createdAt.getTime(),
-    })),
-  );
+  const choiceHistory = consentChoices.map((row) => ({
+    code: row.code,
+    accepted: row.accepted,
+    value: row.value,
+    createdAt: row.createdAt.getTime(),
+    actorKind: row.actorKind,
+  }));
+  const rawMap = latestChoices(choiceHistory);
+  const enrollment = authorizations.find((row) => row.authorizationType === "ENROLLMENT") ?? null;
+  const publicationAuth = authorizations.find((row) => row.authorizationType === "PUBLICATION") ?? null;
+  const majorityState = majorityConsentState({
+    birthDate: profile.birthDate,
+    choices: choiceHistory,
+    enrollmentAuthorized: enrollment?.status === "AUTHORIZED",
+    category: registration.category,
+  });
+  const choiceMap = effectiveChoiceMap(rawMap, majorityState);
+  const pendingReview = majorityState === "majority_review_pending";
   const isMinorPlayer = profile.birthDate ? isMinor(profile.birthDate) : false;
   const needsAgreement = profile.birthDate ? needsMediaAgreement(profile.birthDate) : false;
   const privacyAccepted =
     isPrivacyPackComplete(isMinorPlayer, consents) &&
-    privacyBoxesComplete(isMinorPlayer, partnersPublished, choiceMap, registration.category);
-  const mediaRecorded = mediaBoxesRecorded(isMinorPlayer, choiceMap);
+    privacyCompleteForMajority(majorityState, partnersPublished, rawMap, registration.category);
+  const mediaRecorded = mediaRecordedForMajority(majorityState, rawMap);
   const mediaDecision: "none" | "submitted" =
     mediaRecorded || mediaDecisionFrom(consents) === "submitted" ? "submitted" : "none";
   const primaryGuardian = guardians.find((row) => row.kind !== "SECONDARY") ?? guardians[0] ?? null;
   const secondaryGuardian = guardians.find((row) => row.kind === "SECONDARY") ?? null;
   const g3 = g3Value(choiceMap);
 
-  const enrollment = authorizations[0] ?? null;
   const contactComplete = hasMinorGuardianRequirement({
     primary: primaryGuardian,
     secondaryEmail: secondaryGuardian?.email,
@@ -358,11 +373,16 @@ function toPlayerWorkspace(row: PlayerWorkspaceRow | null, partnersPublished: bo
     g3,
     guardianAuthorization,
     needsMediaAgreement: needsAgreement,
+    majorityState,
+    choiceHistory,
+    inheritedDefaults: inheritedAdultDefaults(rawMap),
     choices: [...choiceMap.values()],
     publication: publicationFlags({
       isMinor: isMinorPlayer,
       needsAgreement,
-      map: choiceMap,
+      map: rawMap,
+      pendingReview,
+      publicationAuthorizationStatus: publicationAuth?.status,
     }),
     partnersPublished,
     marketingOptIn: marketingConfirmed(
@@ -423,6 +443,7 @@ export async function persistRegistrationStatus(
   registrationId: string,
   status: RegistrationStatus,
   known?: { status: string; userId: string },
+  majorityState?: MajorityConsentState,
 ) {
   const current =
     known ??
@@ -436,6 +457,9 @@ export async function persistRegistrationStatus(
       row ? { status: row.status, userId: row.playerProfile.userId } : null,
     ));
   if (current && isTerminalRegistrationStatus(current.status)) return;
+  if (current?.status === "APPROVED" && status === "IN_PROGRESS" && majorityState === "majority_review_pending") {
+    return;
+  }
   await prisma.registration.update({
     where: { id: registrationId },
     data: { status },
@@ -453,7 +477,14 @@ export async function refreshProjectedRegistrationStatus(userIds: readonly strin
   for (const userId of userIds) {
     try {
       const workspace = await loadPlayerWorkspace(userId);
-      if (workspace) await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+      if (workspace) {
+        await persistRegistrationStatus(
+          workspace.registration.id,
+          workspace.projectedStatus,
+          undefined,
+          workspace.majorityState,
+        );
+      }
     } catch {
       logger.error("registration.status_refresh_failed", { userId });
     }

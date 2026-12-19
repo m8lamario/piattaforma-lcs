@@ -41,3 +41,11 @@ export async function guardianAuthorizeEmailQueued(playerEmail: string) {
 export async function clearRateLimits(prefix: string) {
   run("clear-rate-limits", prefix);
 }
+
+export async function setBirthDate(email: string, isoDate: string) {
+  run("set-birth-date", `${email}|${isoDate}`);
+}
+
+export async function seedGuardianChoices(email: string) {
+  run("seed-guardian-choices", email);
+}

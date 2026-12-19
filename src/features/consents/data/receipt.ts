@@ -8,6 +8,7 @@ import {
   type ConsentSnapshot,
 } from "@/features/consents/domain/receipt";
 import { latestChoices, choiceSummaryLines, type ConsentBoxCode } from "@/features/consents/domain/boxes";
+import { effectiveChoiceMap, majorityConsentState } from "@/features/consents/domain/majority";
 import { isPartnerBoxVisible } from "@/features/consents/data/partners";
 import { createNotification, hasConsentReceipt } from "@/features/notifications/data/notifications";
 import { dispatchOutboundEmail } from "@/features/emails/data/dispatch";
@@ -80,16 +81,37 @@ export async function dispatchConsentReceiptIfComplete(input: {
     where: { registrationId: input.registrationId },
     orderBy: { createdAt: "asc" },
   });
-  const map = latestChoices(
-    choices.map((row) => ({
-      code: row.code,
-      accepted: row.accepted,
-      value: row.value,
-      createdAt: row.createdAt.getTime(),
-    })),
-  );
+  const history = choices.map((row) => ({
+    code: row.code,
+    accepted: row.accepted,
+    value: row.value,
+    createdAt: row.createdAt.getTime(),
+    actorKind: row.actorKind,
+  }));
+  const rawMap = latestChoices(history);
+  const enrollment = await prisma.guardianAuthorization.findFirst({
+    where: { registrationId: input.registrationId, authorizationType: "ENROLLMENT" },
+    orderBy: { requestedAt: "desc" },
+    select: { status: true },
+  });
+  const registration = await prisma.registration.findUnique({
+    where: { id: input.registrationId },
+    select: { category: true, playerProfile: { select: { birthDate: true } } },
+  });
+  const majorityState = majorityConsentState({
+    birthDate: registration?.playerProfile.birthDate ?? null,
+    choices: history,
+    enrollmentAuthorized: enrollment?.status === "AUTHORIZED",
+    category: registration?.category,
+  });
+  const map = effectiveChoiceMap(rawMap, majorityState);
   const partnersPublished = await isPartnerBoxVisible();
-  const boxLines = choiceSummaryLines(input.isMinor, partnersPublished, map, (code: ConsentBoxCode) => it[`box${code}`]);
+  const boxLines = choiceSummaryLines(
+    majorityState === "minor",
+    partnersPublished,
+    map,
+    (code: ConsentBoxCode) => it[`box${code}`],
+  );
   const body = [documents, boxLines.join("\n")].filter(Boolean).join("\n\n");
   try {
     await createNotification({

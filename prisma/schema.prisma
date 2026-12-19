@@ -392,6 +392,7 @@ model PlayerProfile {
   aiFixProposals   AiPlayerFixProposal[]
 
   @@index([lastName, firstName])
+  @@index([birthDate])
 }
 
 model Guardian {
@@ -1149,6 +1150,7 @@ model Notification {
   emailMessages EmailMessage[]
 
   @@index([userId, readAt])
+  @@index([userId, type])
   @@index([createdAt])
 }
 

@@ -319,3 +319,12 @@ Ogni task: obiettivo, requisiti, dipendenze, acceptance criteria, test. I task M
 | M10-01 | Account, reset, ritiro, compagni | M9 | reset reuse, withdraw IDOR |
 | M11-01 | Resend/R2/Stripe + rate limit DB | M10 | webhook sig, stub esito |
 | M12-01 | CSP nonce + Playwright CI | M11 | e2e happy path |
+
+## Post-M12
+
+### Issue #71 — Transizione minorenne → maggiorenne
+
+- **Obiettivo:** Continuità iscrizione, notifica e revisione consensi al compimento dei 18 anni.
+- **Requisiti:** stato derivato; mappatura G*→M*; `APPROVED` non decade; banner e cron idempotente; revisione su `/area/consensi` a finestra chiusa; link genitore/C1 chiusi; gate media ereditati; nuovo double opt-in M4 verso l’email del giocatore.
+- **Acceptance:** quattro stati visibili in admin/export; `fullSurname` non diventa true prima della conferma; M7–M11 revocati notificano i media; audit `MAJORITY_CONSENT_REVIEW`.
+- **Test:** `age.test.ts` (Rome, 29/02); `majority.test.ts`; `boxes.test.ts` / `verify.test.ts` gate C1/REVOKED/G5; job 401; e2e `majority-consents.spec.ts`.

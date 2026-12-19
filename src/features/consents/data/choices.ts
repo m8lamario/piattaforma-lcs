@@ -52,7 +52,12 @@ export async function listConsentChoices(registrationId: string): Promise<Choice
     accepted: row.accepted,
     value: row.value,
     createdAt: row.createdAt.getTime(),
+    actorKind: row.actorKind,
   }));
+}
+
+export async function listConsentChoiceHistory(registrationId: string): Promise<ChoiceSnapshot[]> {
+  return listConsentChoices(registrationId);
 }
 
 export async function latestChoiceMap(registrationId: string) {

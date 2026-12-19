@@ -185,7 +185,12 @@ export async function loadAiFileDocument(documentId: string) {
 async function persistPlayerWorkspace(userId: string) {
   const workspace = await loadPlayerWorkspace(userId);
   if (workspace) {
-    await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+    await persistRegistrationStatus(
+      workspace.registration.id,
+      workspace.projectedStatus,
+      undefined,
+      workspace.majorityState,
+    );
   }
 }
 

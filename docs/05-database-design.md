@@ -77,7 +77,7 @@ Un rappresentante che è anche giocatore ha `TEAM_REPRESENTATIVE` + membership `
 
 - firstName, lastName, birthDate, fiscalCode (unique, nullable finché incompleto), phone, shirtSize (nullable; obbligatorio in dominio solo per `Registration.category = PLAYER`; taglie OD-049)
 - `metadata Json` per extra futuri
-- `isMinor` **non** è persistito come fonte di verità: si calcola da `birthDate`. Si può materializzare in cache solo se documentato; in M0 si calcola.
+- `isMinor` **non** è persistito come fonte di verità: si calcola da `birthDate` sul calendario civile Europe/Rome. Lo stato di revisione 18 anni (`majority_review_pending` / `complete`) è derivato, non una colonna. Indice `PlayerProfile.birthDate` (migrazione `0032_majority_notice_indexes`) per il cron `/api/jobs/majority-notice`.
 
 **Guardian** (N:1 PlayerProfile)
 
@@ -295,6 +295,8 @@ Indici: `actorUserId`, `entityType+entityId`, `createdAt`.
 - Document.registrationId, Document.status
 - Team.inviteCode unique
 - ConsentRecord (userId, legalDocumentVersionId)
+- PlayerProfile.birthDate
+- Notification (userId, type)
 - User.lifecycleStatus
 - EmailMessage.idempotencyKey unique; (status, queuedAt); (purpose, queuedAt); (provider, providerMessageId); (sourceEntityId, purpose)
 - EmailEvent (provider, providerEventId) unique

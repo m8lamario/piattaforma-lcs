@@ -68,6 +68,19 @@ Le pagine pubbliche (`/privacy`, `/termini`, …) leggono il **file** corrente. 
 
 `/admin/informative` è sola lettura delle versioni `isCurrent` (OD-038: niente CMS). `/area/consensi` elenca le caselle, consente la revoca delle facoltative, export JSON/testo e una richiesta di cancellazione (audit). I record restano interrogabili da `ConsentRecord` + `ConsentChoice`.
 
+Al compimento dei 18 anni lo stato di revisione **non** è persistito: si deriva da `birthDate`, dallo storico `ConsentChoice` e da `GuardianAuthorization` `ENROLLMENT`. Quattro casi:
+
+- `minor` — sotto i 18;
+- `majority_review_pending` — iscritto da minore con atti G* (o enrollment autorizzato), ora maggiorenne, senza M1+M2 `USER`;
+- `majority_review_complete` — stesso percorso, M1 e M2 confermati dall’adulto;
+- `adult_enrolled` / `adult_wizard` — nessun atto di autorizzazione minore.
+
+G3 e G14 da soli non contano come autorizzazione. M1 non si eredita. Durante `majority_review_pending` le caselle G2/G4/G6–G13 si proiettano su M2–M11 solo in lettura: niente INSERT. `publicationFlags` e la verifica media partner ereditano lo stato **effettivamente attivo** (gate C1/G14 e `PUBLICATION` `REVOKED` restano chiusi). `fullSurname` segue G5, mai `true` in silenzio.
+
+La revisione vive su `/area/consensi` con `requireConsentAccount` (anche a finestra iscrizioni chiusa). Conferma append-only M* `USER`, audit `MAJORITY_CONSENT_REVIEW`. Dopo la revisione l’adulto attiva/disattiva M4–M11. M4=true avvia un nuovo double opt-in verso l’email del giocatore: il token G6 del genitore non conferma il marketing adulto. I link genitore e C1 si chiudono. Storico G* intatto in export e admin.
+
+Un’iscrizione `APPROVED` resta `APPROVED` durante la revisione: M1 non è requisito della checklist in pending.
+
 ---
 
 ## 4. Cosa la piattaforma tratta (inventario operativo)
@@ -149,6 +162,7 @@ Il flag **pubblicabile** è calcolato: per i maggiorenni vale l’uso «canali d
 - G14: il minore dai 14 anni spunta l’accordo sulle immagini dal proprio account. Sotto i 14 anni G14 non è richiesta.
 - Revoca dal link `/revoca-genitore/[token]` senza accedere all’account del minore.
 - Validità del click: OD-002 resta aperto. Email del minore come login: OD-003.
+- A 18 anni i link `/autorizzazione-genitore`, `/revoca-genitore` e `/conferma-genitore` si chiudono. Il neo-maggiorenne conferma i consensi da `/area/consensi`. Il genitore non scrive più G* né C1.
 
 ## 9. Certificati
 

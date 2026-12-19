@@ -1,5 +1,6 @@
 "use server";
 
+import { isMinor } from "@/features/players/domain/age";
 import {
   loadGuardianLink,
   markGuardianLinkOpened,
@@ -19,6 +20,8 @@ export async function openGuardianLinkAction(token: string, purpose: "AUTHORIZE"
   if (await viewWriteDenial()) return;
   const found = await loadGuardianLink(token, purpose);
   if (!found || found.stale || !found.authorization) return;
+  const birthDate = found.registration.playerProfile.birthDate;
+  if (birthDate && !isMinor(birthDate)) return;
   const trace = await userAgentAndIp();
   await markGuardianLinkOpened(found.id, found.authorization.id, trace.ipAddress, trace.userAgent);
 }
@@ -62,6 +65,7 @@ export async function submitGuardianAuthorizationAction(
   });
   if (!result.ok) {
     if (result.reason === "used") return fail("CONSENT_TOKEN_USED");
+    if (result.reason === "majority") return fail("CONSENT_PLAYER_NOW_ADULT");
     if (result.reason === "g3") return failValidation(it.g3Required);
     if (result.reason === "required") return fail("CONSENT_BOX_REQUIRED");
     if (result.reason === "stale") return fail("CONSENT_VERSION_STALE");
@@ -91,6 +95,7 @@ export async function submitGuardianRevocationAction(
   const result = await submitGuardianRevocation({ token, codes, ...trace });
   if (!result.ok) {
     if (result.reason === "used") return fail("CONSENT_TOKEN_USED");
+    if (result.reason === "majority") return fail("CONSENT_PLAYER_NOW_ADULT");
     if (result.reason === "required") return fail("CONSENT_BOX_REQUIRED");
     return fail("CONSENT_TOKEN_INVALID");
   }

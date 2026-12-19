@@ -40,6 +40,7 @@ export function emailPurposeLabel(purpose: string) {
     REGISTRATION_WITHDRAWN: it.emailPurposeREGISTRATION_WITHDRAWN,
     REGISTRATION_REMINDER: it.emailPurposeREGISTRATION_REMINDER,
     MEDICAL_DEADLINE: it.emailPurposeMEDICAL_DEADLINE,
+    MAJORITY_NOTICE: it.emailPurposeMAJORITY_NOTICE,
     LEGAL_VERSION_NOTICE: it.emailPurposeLEGAL_VERSION_NOTICE,
     MANUAL: it.emailPurposeMANUAL,
   };

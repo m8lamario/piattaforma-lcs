@@ -5,6 +5,7 @@ import {
   type ChoiceSnapshot,
   type ConsentBoxCode,
 } from "@/features/consents/domain/boxes";
+import { majorityConsentState } from "@/features/consents/domain/majority";
 import { isMinor, needsMediaAgreement } from "@/features/players/domain/age";
 
 export const MEDIA_USE_KEYS = ["channels", "promotion", "sponsor", "press", "interviews"] as const;
@@ -115,15 +116,22 @@ function classifyUse(input: {
   map: Map<string, ChoiceSnapshot>;
   choices: MediaChoiceEvent[];
   publicationRevoked: boolean;
+  pendingReview?: boolean;
 }): MediaUseVerdict {
-  const code = input.isMinor ? USE_CODES[input.key].minor : USE_CODES[input.key].adult;
+  const adultCode = USE_CODES[input.key].adult;
+  const minorCode = USE_CODES[input.key].minor;
+  const adultEvents = eventsFor(input.choices, adultCode);
+  const useMinorEvents = Boolean(input.pendingReview) && adultEvents.length === 0;
+  const code = input.isMinor || useMinorEvents ? minorCode : adultCode;
   const events = eventsFor(input.choices, code);
   if (events.length === 0) {
     return { key: input.key, state: "not_collected", reason: null };
   }
 
   const latest = events[events.length - 1]!;
-  const hadGrant = events.some((event) => event.accepted);
+  const priorMinorGrant =
+    !input.isMinor && !useMinorEvents && eventsFor(input.choices, minorCode).some((event) => event.accepted);
+  const hadGrant = events.some((event) => event.accepted) || priorMinorGrant;
   if (!latest.accepted) {
     return { key: input.key, state: hadGrant ? "revoked" : "denied", reason: null };
   }
@@ -136,11 +144,24 @@ function classifyUse(input: {
     return { key: input.key, state: "unverifiable", reason: "publication_revoked" };
   }
 
-  if (!isBoxActive(code, input)) {
+  const gateMinor = input.isMinor || Boolean(input.pendingReview);
+  if (
+    !isBoxActive(code, {
+      isMinor: gateMinor,
+      needsAgreement: input.pendingReview ? true : input.needsAgreement,
+      map: input.map,
+      pendingReview: input.pendingReview,
+      publicationAuthorizationStatus: input.publicationRevoked ? "REVOKED" : null,
+    })
+  ) {
     return {
       key: input.key,
       state: "not_effective",
-      reason: effectivenessReason(input),
+      reason: effectivenessReason({
+        isMinor: gateMinor,
+        needsAgreement: input.pendingReview ? true : input.needsAgreement,
+        map: input.map,
+      }),
     };
   }
 
@@ -177,7 +198,15 @@ export function summarizeMediaAuthorization(input: MediaVerifyInput): MediaVerif
   const now = input.now ?? new Date();
   const minor = isMinor(input.birthDate, now);
   const needsAgreement = needsMediaAgreement(input.birthDate, now);
-  const map = latestChoices(toSnapshots(input.choices));
+  const snapshots = toSnapshots(input.choices);
+  const map = latestChoices(snapshots);
+  const majorityState = majorityConsentState({
+    birthDate: input.birthDate,
+    choices: snapshots,
+    enrollmentAuthorized: false,
+    now,
+  });
+  const pendingReview = majorityState === "majority_review_pending";
   const publicationRevoked = input.publicationAuthorizationStatus === "REVOKED";
   const uses = MEDIA_USE_KEYS.map((key) =>
     classifyUse({
@@ -187,6 +216,7 @@ export function summarizeMediaAuthorization(input: MediaVerifyInput): MediaVerif
       map,
       choices: input.choices,
       publicationRevoked,
+      pendingReview,
     }),
   );
   const photoVideo = headline(uses);

@@ -119,6 +119,83 @@ describe("stati di lettura delle liberatorie", () => {
     expect(revokedPublication.social.reason).toBe("publication_revoked");
   });
 
+  it("a 18 anni in pending eredita G9 come canali, senza sbloccare C1 mancante", () => {
+    const granted = summarizeMediaAuthorization({
+      birthDate: new Date("2008-01-01T00:00:00.000Z"),
+      choices: [
+        choice("G1", true, 1),
+        { code: "G3", accepted: true, createdAt: 1, legalDocumentVersionId: VERSION, value: "SOLE" },
+        choice("G9", true, 1),
+        choice("G14", true, 1),
+      ],
+      now: new Date("2026-10-19T00:00:00.000Z"),
+    });
+    const missingC1 = summarizeMediaAuthorization({
+      birthDate: new Date("2008-01-01T00:00:00.000Z"),
+      choices: [
+        choice("G1", true, 1),
+        { code: "G3", accepted: true, createdAt: 1, legalDocumentVersionId: VERSION, value: "OTHER_PARENT" },
+        choice("G9", true, 1),
+        choice("G14", true, 1),
+      ],
+      now: new Date("2026-10-19T00:00:00.000Z"),
+    });
+    expect(granted.ageBand).toBe("adult");
+    expect(granted.uses.find((use) => use.key === "channels")?.state).toBe("granted");
+    expect(missingC1.uses.find((use) => use.key === "channels")?.state).toBe("not_effective");
+    expect(missingC1.uses.find((use) => use.key === "channels")?.reason).toBe("pending_other_parent");
+    expect(JSON.stringify(granted)).not.toContain("fullSurname");
+    expect(JSON.stringify(granted)).not.toContain("G9");
+  });
+
+  it("a 18 anni in pending G5 false non sblocca il cognome nel DTO media partner", () => {
+    const summary = summarizeMediaAuthorization({
+      birthDate: new Date("2008-01-01T00:00:00.000Z"),
+      choices: [
+        choice("G1", true, 1),
+        { code: "G3", accepted: true, createdAt: 1, legalDocumentVersionId: VERSION, value: "SOLE" },
+        choice("G5", false, 1),
+        choice("G9", true, 1),
+        choice("G14", true, 1),
+      ],
+      now: new Date("2026-10-19T00:00:00.000Z"),
+    });
+    expect(summary.ageBand).toBe("adult");
+    expect(summary.social.state).toBe("granted");
+    expect(JSON.stringify(summary)).not.toContain("fullSurname");
+  });
+
+  it("a 18 anni in pending una pubblicazione REVOKED resta unverifiable", () => {
+    const summary = summarizeMediaAuthorization({
+      birthDate: new Date("2008-01-01T00:00:00.000Z"),
+      choices: [
+        choice("G1", true, 1),
+        { code: "G3", accepted: true, createdAt: 1, legalDocumentVersionId: VERSION, value: "SOLE" },
+        choice("G9", true, 1),
+        choice("G14", true, 1),
+      ],
+      publicationAuthorizationStatus: "REVOKED",
+      now: new Date("2026-10-19T00:00:00.000Z"),
+    });
+    expect(summary.ageBand).toBe("adult");
+    expect(summary.social.state).toBe("unverifiable");
+    expect(summary.social.reason).toBe("publication_revoked");
+  });
+
+  it("dopo la revisione un M7 false revoca i canali ereditati", () => {
+    const summary = summarizeMediaAuthorization({
+      birthDate: new Date("2008-01-01T00:00:00.000Z"),
+      choices: [
+        choice("G9", true, 1),
+        choice("M1", true, 2),
+        choice("M2", true, 2),
+        choice("M7", false, 3),
+      ],
+      now: new Date("2026-10-19T00:00:00.000Z"),
+    });
+    expect(summary.social.state).toBe("revoked");
+  });
+
   it("non accende il social se è accordata solo la stampa", () => {
     const summary = summarizeMediaAuthorization({
       birthDate: new Date("2000-01-01T00:00:00.000Z"),

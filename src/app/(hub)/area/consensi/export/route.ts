@@ -50,6 +50,8 @@ export async function GET(request: Request) {
     map: latestChoices(workspace.choices),
     publication: workspace.publication,
     marketingOptIn: workspace.marketingOptIn,
+    majorityState: workspace.majorityState,
+    history: workspace.choiceHistory,
   });
   if (format === "txt") {
     return new Response(consentExportText(payload), {

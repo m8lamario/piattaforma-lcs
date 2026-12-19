@@ -9,6 +9,7 @@ import {
   privacyExtraBoxes,
   publicationFlags,
   requiredPrivacyBoxes,
+  revocableCodes,
   type ChoiceSnapshot,
 } from "./boxes";
 
@@ -146,5 +147,75 @@ describe("caselle LCS 2026-27", () => {
     const map = mapOf([{ code: "M4", accepted: true, createdAt: 10 }]);
     expect(marketingConfirmed(map, [{ usedAt: 9 }])).toBe(false);
     expect(marketingConfirmed(map, [{ usedAt: 11 }])).toBe(true);
+  });
+
+  it("il token G6 del genitore non conferma un M4 scritto dopo", () => {
+    const map = mapOf([
+      { code: "G6", accepted: true, createdAt: 10 },
+      { code: "M4", accepted: true, createdAt: 20 },
+    ]);
+    expect(marketingConfirmed(map, [{ usedAt: 11 }])).toBe(false);
+    expect(marketingConfirmed(map, [{ usedAt: 21 }])).toBe(true);
+  });
+
+  it("per il minore rende revocabile solo G14", () => {
+    expect(revocableCodes(true, true).map((box) => box.code)).toEqual(["G14"]);
+    expect(revocableCodes(false, false).map((box) => box.code)).toEqual(["M4", "M6", "M7", "M8", "M9", "M10", "M11"]);
+    expect(revocableCodes(false, false, true)).toEqual([]);
+  });
+
+  it("in revisione pending eredita G9 ma non sblocca C1 mancante", () => {
+    const map = mapOf([
+      { code: "G1", accepted: true },
+      { code: "G3", accepted: true, value: "OTHER_PARENT" },
+      { code: "G9", accepted: true },
+      { code: "G14", accepted: true },
+    ]);
+    const flags = publicationFlags({
+      isMinor: false,
+      needsAgreement: false,
+      map,
+      pendingReview: true,
+    });
+    expect(flags.status).toBe("not_publishable");
+    expect(flags.channels).toBe(false);
+  });
+
+  it("in revisione pending una pubblicazione REVOKED resta non pubblicabile", () => {
+    const map = mapOf([
+      { code: "G1", accepted: true },
+      { code: "G3", accepted: true, value: "SOLE" },
+      { code: "G9", accepted: true },
+      { code: "G14", accepted: true },
+    ]);
+    const flags = publicationFlags({
+      isMinor: false,
+      needsAgreement: false,
+      map,
+      pendingReview: true,
+      publicationAuthorizationStatus: "REVOKED",
+    });
+    expect(flags.status).toBe("not_publishable");
+    expect(flags.channels).toBe(false);
+    expect(flags.fullSurname).toBe(false);
+  });
+
+  it("in revisione pending G5 false lascia fullSurname false", () => {
+    const map = mapOf([
+      { code: "G1", accepted: true },
+      { code: "G3", accepted: true, value: "SOLE" },
+      { code: "G5", accepted: false },
+      { code: "G9", accepted: true },
+      { code: "G14", accepted: true },
+    ]);
+    const flags = publicationFlags({
+      isMinor: false,
+      needsAgreement: false,
+      map,
+      pendingReview: true,
+    });
+    expect(flags.status).toBe("publishable");
+    expect(flags.channels).toBe(true);
+    expect(flags.fullSurname).toBe(false);
   });
 });

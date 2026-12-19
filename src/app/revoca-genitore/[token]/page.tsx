@@ -4,6 +4,7 @@ import { GuardianRevokeForm } from "@/features/consents/ui/GuardianRevokeForm";
 import { revokeBoxCodes } from "@/features/consents/domain/guardianAuth";
 import { CONSENT_BOXES } from "@/features/consents/domain/boxes";
 import { isPartnerBoxVisible } from "@/features/consents/data/partners";
+import { isMinor } from "@/features/players/domain/age";
 import { isWellFormedInviteToken } from "@/features/teams/domain/token";
 import { it } from "@/shared/i18n/it";
 import { PublicShell } from "@/shared/ui/PublicShell";
@@ -16,6 +17,20 @@ export default async function GuardianRevokePage({ params }: Props) {
   if (!isWellFormedInviteToken(token)) notFound();
   const found = await loadGuardianLink(token, "REVOKE");
   if (!found) notFound();
+
+  const birthDate = found.registration.playerProfile.birthDate;
+  if (birthDate && !isMinor(birthDate)) {
+    return (
+      <PublicShell>
+        <main className={styles.main}>
+          <section className={styles.auth}>
+            <h1>{it.guardianRevokeTitle}</h1>
+            <p>{it.guardianLinkMajorityBlocked}</p>
+          </section>
+        </main>
+      </PublicShell>
+    );
+  }
 
   if (found.stale === "used") {
     return (

@@ -8,6 +8,7 @@ import {
   mediaBoxesRecorded,
   privacyBoxesComplete,
 } from "@/features/consents/domain/boxes";
+import { majorityConsentState } from "@/features/consents/domain/majority";
 import { isPrivacyPackComplete, type CurrentConsent } from "@/features/consents/domain/pack";
 import { isPartnerBoxVisible } from "@/features/consents/data/partners";
 import {
@@ -31,6 +32,12 @@ async function registrationFollowupContext(registrationId: string) {
         },
       },
       consentChoices: { orderBy: { createdAt: "asc" } },
+      authorizations: {
+        where: { authorizationType: "ENROLLMENT" },
+        orderBy: { requestedAt: "desc" },
+        take: 1,
+        select: { status: true },
+      },
       consentRecords: {
         include: { legalDocumentVersion: { include: { legalDocument: true } } },
       },
@@ -50,8 +57,15 @@ async function registrationFollowupContext(registrationId: string) {
       accepted: row.accepted,
       value: row.value,
       createdAt: row.createdAt.getTime(),
+      actorKind: row.actorKind,
     })),
   );
+  const majorityState = majorityConsentState({
+    birthDate: profile.birthDate,
+    choices: [...map.values()],
+    enrollmentAuthorized: registration.authorizations[0]?.status === "AUTHORIZED",
+    category: registration.category,
+  });
   const consents: CurrentConsent[] = registration.consentRecords.map((record) => ({
     slug: record.legalDocumentVersion.legalDocument.slug,
     versionId: record.legalDocumentVersionId,
@@ -67,6 +81,7 @@ async function registrationFollowupContext(registrationId: string) {
     registration,
     profile,
     isMinorPlayer,
+    majorityState,
     map,
     privacyReady,
     mediaReady,
@@ -76,7 +91,7 @@ async function registrationFollowupContext(registrationId: string) {
 
 export async function ensureC1Sent(registrationId: string) {
   const ctx = await registrationFollowupContext(registrationId);
-  if (!ctx || !ctx.isMinorPlayer || !ctx.privacyReady || !ctx.mediaReady) return;
+  if (!ctx || !ctx.isMinorPlayer || ctx.majorityState !== "minor" || !ctx.privacyReady || !ctx.mediaReady) return;
   if (g3Value(ctx.map) !== "OTHER_PARENT") return;
   if (latestAccepted(ctx.map, "C1")) return;
   if (ctx.registration.consentTokens.length > 0) return;
@@ -109,6 +124,7 @@ export async function ensureC1Sent(registrationId: string) {
 export async function ensureMarketingOptIn(registrationId: string) {
   const ctx = await registrationFollowupContext(registrationId);
   if (!ctx) return;
+  if (ctx.majorityState === "majority_review_pending") return;
   const code = ctx.isMinorPlayer ? MARKETING_CODE.minor : MARKETING_CODE.adult;
   if (!latestAccepted(ctx.map, code)) return;
   const used = await prisma.consentToken.findMany({

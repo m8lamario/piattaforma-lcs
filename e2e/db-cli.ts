@@ -170,6 +170,39 @@ async function main() {
       process.stdout.write("ok");
       return;
     }
+    if (command === "set-birth-date") {
+      const [email, iso] = value.split("|");
+      if (!email || !iso) throw new Error("Uso: set-birth-date email|YYYY-MM-DD");
+      await prisma.playerProfile.updateMany({
+        where: { user: { email } },
+        data: { birthDate: new Date(`${iso}T00:00:00.000Z`) },
+      });
+      process.stdout.write("ok");
+      return;
+    }
+    if (command === "seed-guardian-choices") {
+      const user = await prisma.user.findUnique({
+        where: { email: value },
+        select: { id: true, playerProfile: { select: { id: true, registrations: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } },
+      });
+      const registrationId = user?.playerProfile?.registrations[0]?.id;
+      if (!user || !registrationId) throw new Error("Iscrizione assente");
+      await prisma.consentChoice.createMany({
+        data: [
+          { userId: user.id, registrationId, code: "T1", accepted: true, actorKind: "GUARDIAN_LINK" },
+          { userId: user.id, registrationId, code: "G1", accepted: true, actorKind: "GUARDIAN_LINK" },
+          { userId: user.id, registrationId, code: "G2", accepted: true, actorKind: "GUARDIAN_LINK" },
+          { userId: user.id, registrationId, code: "G4", accepted: true, actorKind: "GUARDIAN_LINK" },
+          { userId: user.id, registrationId, code: "G9", accepted: true, actorKind: "GUARDIAN_LINK" },
+          { userId: user.id, registrationId, code: "G10", accepted: true, actorKind: "GUARDIAN_LINK" },
+          { userId: user.id, registrationId, code: "G11", accepted: true, actorKind: "GUARDIAN_LINK" },
+          { userId: user.id, registrationId, code: "G12", accepted: true, actorKind: "GUARDIAN_LINK" },
+          { userId: user.id, registrationId, code: "G13", accepted: true, actorKind: "GUARDIAN_LINK" },
+        ],
+      });
+      process.stdout.write("ok");
+      return;
+    }
     if (command === "replace-guardian-token") {
       const row = await prisma.guardianLinkToken.findFirst({
         where: {
