@@ -24,6 +24,7 @@ import { authorize } from "@/shared/authz/authorize";
 import { requireStaff } from "@/shared/authz/requireStaff";
 import { shirtSizeLabel } from "@/features/players/domain/shirtSize";
 import { medicalKindLabel, parseMedicalCertificateKind } from "@/features/documents/domain/medicalRequirement";
+import { isMinor } from "@/features/players/domain/age";
 import { it } from "@/shared/i18n/it";
 import styles from "@/features/admin/ui/admin.module.css";
 
@@ -85,6 +86,38 @@ export default async function AdminPlayerPage({ params }: Props) {
               {it.email}: <strong>{profile.user.email}</strong>
             </p>
             <p className={styles.meta}>
+              {it.birthDate}:{" "}
+              <strong>
+                {profile.birthDate
+                  ? profile.birthDate.toLocaleDateString("it-IT", { timeZone: "UTC" })
+                  : "—"}
+              </strong>
+            </p>
+            {workspace ? (
+              <p className={styles.meta}>
+                {it.majorityBannerTitle}:{" "}
+                <StatusChip
+                  tone={
+                    workspace.majorityState === "majority_review_pending"
+                      ? "attention"
+                      : workspace.majorityState === "majority_review_complete"
+                        ? "complete"
+                        : "neutral"
+                  }
+                >
+                  {workspace.majorityState === "majority_review_pending"
+                    ? it.majorityStatePending
+                    : workspace.majorityState === "majority_review_complete"
+                      ? it.majorityStateComplete
+                      : workspace.majorityState === "adult_enrolled"
+                        ? it.majorityStateAdultEnrolled
+                        : workspace.majorityState === "adult_wizard"
+                          ? it.majorityStateAdultWizard
+                          : it.majorityStateMinor}
+                </StatusChip>
+              </p>
+            ) : null}
+            <p className={styles.meta}>
               {it.fiscalCode}: <strong>{profile.fiscalCode ?? "—"}</strong>
             </p>
             <p className={styles.meta}>
@@ -126,15 +159,34 @@ export default async function AdminPlayerPage({ params }: Props) {
               <p className={styles.meta} style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
                 <PublicationChips flags={workspace.publication} />
               </p>
+              {workspace.choiceHistory.some((row) => row.code.startsWith("G") || row.code === "C1") ? (
+                <>
+                  <p className={styles.meta}>{it.majorityGuardianHistoryTitle}</p>
+                  <ul className={styles.list}>
+                    {workspace.choiceHistory
+                      .filter((row) => row.code.startsWith("G") || row.code === "C1")
+                      .map((row) => (
+                        <li key={`${row.code}-${row.createdAt}`} className={styles.item}>
+                          <strong>{row.code}</strong>
+                          <StatusChip tone={row.accepted ? "complete" : "neutral"}>
+                            {row.accepted ? it.consentsActive : it.consentsInactive}
+                          </StatusChip>
+                        </li>
+                      ))}
+                  </ul>
+                </>
+              ) : null}
               <ul className={styles.list}>
-                {workspace.choices.map((row) => (
-                  <li key={`${row.code}-${row.createdAt}`} className={styles.item}>
-                    <strong>{row.code}</strong>
-                    <StatusChip tone={row.accepted ? "complete" : "neutral"}>
-                      {row.accepted ? it.consentsActive : it.consentsInactive}
-                    </StatusChip>
-                  </li>
-                ))}
+                {workspace.choices
+                  .filter((row) => row.code === "T1" || row.code.startsWith("M"))
+                  .map((row) => (
+                    <li key={`${row.code}-${row.createdAt}`} className={styles.item}>
+                      <strong>{row.code}</strong>
+                      <StatusChip tone={row.accepted ? "complete" : "neutral"}>
+                        {row.accepted ? it.consentsActive : it.consentsInactive}
+                      </StatusChip>
+                    </li>
+                  ))}
               </ul>
             </div>
           ) : null}
@@ -225,6 +277,8 @@ export default async function AdminPlayerPage({ params }: Props) {
           registration.status !== "WITHDRAWN" &&
           registration.status !== "REMOVED" &&
           canResendGuardianEmail &&
+          profile.birthDate &&
+          isMinor(profile.birthDate) &&
           (primaryGuardian?.email || secondaryGuardian?.email) ? (
             <div className={styles.sideCard}>
               <AdminGuardianEmailResend
@@ -263,6 +317,8 @@ export default async function AdminPlayerPage({ params }: Props) {
           registration.status !== "WITHDRAWN" &&
           registration.status !== "REMOVED" &&
           workspace &&
+          profile.birthDate &&
+          isMinor(profile.birthDate) &&
           workspace.guardianAuthorization !== "none" ? (
             <div className={styles.sideCard}>
               <ResetGuardianAuthorizationForm

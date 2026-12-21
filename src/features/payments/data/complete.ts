@@ -23,10 +23,15 @@ const paymentNotice = {
 };
 
 function persistWorkspace(workspace: PlayerWorkspace) {
-  return persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus, {
-    status: workspace.registration.status,
-    userId: workspace.user.id,
-  });
+  return persistRegistrationStatus(
+    workspace.registration.id,
+    workspace.projectedStatus,
+    {
+      status: workspace.registration.status,
+      userId: workspace.user.id,
+    },
+    workspace.majorityState,
+  );
 }
 
 function nextFor(payment: LoadedPayment) {

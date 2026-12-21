@@ -7,6 +7,7 @@ import {
 } from "@/shared/config/app";
 import { dispatchOutboundEmail } from "@/features/emails/data/dispatch";
 import { it } from "@/shared/i18n/it";
+import { isMinor } from "@/features/players/domain/age";
 import { prisma } from "@/shared/lib/prisma";
 
 export type ConsentTokenPurpose = "C1" | "MARKETING";
@@ -133,12 +134,15 @@ export async function maybeSendC1Reminder(registrationId: string) {
     },
     include: {
       registration: {
-        include: { playerProfile: { select: { firstName: true, lastName: true, userId: true } } },
+        include: { playerProfile: { select: { firstName: true, lastName: true, userId: true, birthDate: true } } },
       },
     },
     orderBy: { createdAt: "desc" },
   });
   if (!pending) return;
+  if (pending.registration.playerProfile.birthDate && !isMinor(pending.registration.playerProfile.birthDate)) {
+    return;
+  }
   const due = pending.createdAt.getTime() + C1_REMINDER_DAYS * 24 * 60 * 60 * 1000;
   if (Date.now() < due) return;
   const token = createInviteToken();

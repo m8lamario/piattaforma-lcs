@@ -19,7 +19,7 @@ M12: Playwright CI (`npm run test:e2e`) su postgres di servizio + seed.
 
 ## 2. Casi obbligatori (prodotto)
 
-- Minorenne 17 anni vs maggiorenne 18 anni al confine (timezone: usare data UTC o date-only; documentare).
+- Minorenne 17 anni vs maggiorenne 18 anni al confine sul calendario civile **Europe/Rome** (`birthDate` date-only UTC). Nato il 29 febbraio: 17 anni il 28 febbraio e 18 anni il 1° marzo negli anni non bisestili (art. 2963 c.c.).
 - Giocatore A non legge registrazione B.
 - Team rep non ottiene `storageKey`.
 - Consenso salva versionId.

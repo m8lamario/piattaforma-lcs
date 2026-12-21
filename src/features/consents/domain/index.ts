@@ -22,3 +22,8 @@ export {
   privacyBoxesComplete,
   publicationFlags,
 } from "./boxes";
+export {
+  majorityConsentState,
+  effectiveChoiceMap,
+  type MajorityConsentState,
+} from "./majority";

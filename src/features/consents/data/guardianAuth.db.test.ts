@@ -473,4 +473,24 @@ describe.skipIf(!hasDatabase)("autorizzazione genitore sul database", () => {
       expect(audit).toBeTruthy();
     });
   });
+
+  it("rifiuta l’autorizzazione se il giocatore è maggiorenne", async () => {
+    const prisma = await client();
+    const { submitGuardianAuthorization } = await import("./guardianAuth");
+    await withFixture(async (ctx) => {
+      await prisma.playerProfile.update({
+        where: { userId: ctx.playerUserId },
+        data: { birthDate: new Date("2000-01-01T00:00:00.000Z") },
+      });
+      const result = await submitGuardianAuthorization({
+        token: ctx.token,
+        purpose: "AUTHORIZE",
+        refuse: false,
+        boxes: enrollmentBoxes(),
+        versionIds: {},
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.reason).toBe("majority");
+    });
+  });
 });

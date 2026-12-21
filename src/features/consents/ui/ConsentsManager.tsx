@@ -1,11 +1,15 @@
 import type { ConsentBoxDef } from "@/features/consents/domain/boxes";
+import type { MajorityConsentState } from "@/features/consents/domain/majority";
 import { ErasureForm } from "@/features/consents/ui/ErasureForm";
+import { MajorityConsentReviewForm } from "@/features/consents/ui/MajorityConsentReviewForm";
+import { OptionalConsentToggleForm } from "@/features/consents/ui/OptionalConsentToggleForm";
 import { RevokeConsentForm } from "@/features/consents/ui/RevokeConsentForm";
 import { ButtonLink } from "@/shared/ui/Button";
 import { Panel } from "@/shared/ui/Panel";
 import { StatusChip } from "@/shared/ui/StatusChip";
 import { it } from "@/shared/i18n/it";
 import fields from "@/shared/ui/form.module.css";
+import type { ConsentDocumentView } from "./consentDocument";
 import styles from "./ConsentsManager.module.css";
 
 export type ConsentRowView = {
@@ -14,17 +18,71 @@ export type ConsentRowView = {
   active: boolean;
   value?: string | null;
   revocable: boolean;
+  togglable?: boolean;
+};
+
+type HistoryRow = {
+  code: string;
+  accepted: boolean;
+  value?: string | null;
+  actorKind?: string;
 };
 
 type Props = {
   rows: ConsentRowView[];
+  majorityState?: MajorityConsentState;
+  guardianHistory?: HistoryRow[];
+  reviewDefaults?: Record<string, boolean>;
+  reviewBoxes?: ConsentBoxDef[];
+  reviewDocuments?: ConsentDocumentView[];
+  reviewDisabled?: boolean;
 };
 
-export function ConsentsManager({ rows }: Props) {
+export function ConsentsManager({
+  rows,
+  majorityState = "adult_enrolled",
+  guardianHistory = [],
+  reviewDefaults = {},
+  reviewBoxes = [],
+  reviewDocuments = [],
+  reviewDisabled = false,
+}: Props) {
   const activeCount = rows.filter((row) => row.active).length;
+  const pending = majorityState === "majority_review_pending";
+  const adult = majorityState !== "minor" && !pending;
+  const history = guardianHistory.filter((row) => row.code.startsWith("G") || row.code === "C1");
 
   return (
     <>
+      {pending && reviewDocuments.length > 0 ? (
+        <Panel title={it.majorityReviewTitle} icon="privacy">
+          <MajorityConsentReviewForm
+            documents={reviewDocuments}
+            boxes={reviewBoxes}
+            defaults={reviewDefaults}
+            disabled={reviewDisabled}
+          />
+        </Panel>
+      ) : null}
+
+      {history.length > 0 ? (
+        <Panel title={it.majorityGuardianHistoryTitle} icon="privacy">
+          <ul className={styles.list}>
+            {history.map((row) => (
+              <li key={`${row.code}-${row.actorKind ?? "choice"}-${row.accepted}`} className={styles.row}>
+                <div className={styles.copy}>
+                  <span className={styles.code}>{row.code}</span>
+                  {row.value ? <span className={styles.value}>{row.value}</span> : null}
+                </div>
+                <StatusChip tone={row.accepted ? "complete" : "neutral"}>
+                  {row.accepted ? it.consentsActive : it.consentsInactive}
+                </StatusChip>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+
       <Panel
         title={it.consentsChoicesPanel}
         icon="privacy"
@@ -52,6 +110,9 @@ export function ConsentsManager({ rows }: Props) {
                     {row.active ? it.consentsActive : it.consentsInactive}
                   </StatusChip>
                   {row.revocable ? <RevokeConsentForm code={row.box.code} /> : null}
+                  {adult && row.togglable ? (
+                    <OptionalConsentToggleForm code={row.box.code} accepted={row.accepted} />
+                  ) : null}
                 </div>
               </li>
             );

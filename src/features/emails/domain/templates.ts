@@ -88,6 +88,11 @@ export function defaultEmailTemplates(): Record<EmailTemplateKey, EmailTemplateS
       subject: it.emailMedicalDeadlineSubject,
       textBody: it.emailMedicalDeadlineText,
     },
+    MAJORITY_NOTICE: {
+      key: "MAJORITY_NOTICE",
+      subject: it.emailMajorityNoticeSubject,
+      textBody: it.emailMajorityNoticeText,
+    },
     PAYMENT_SUCCEEDED: {
       key: "PAYMENT_SUCCEEDED",
       subject: it.emailPaymentSucceededSubject,

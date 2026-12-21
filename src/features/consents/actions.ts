@@ -8,7 +8,7 @@ import { notifyMediaRevocation } from "@/features/consents/data/guardianAuth";
 import { it } from "@/shared/i18n/it";
 import { consentClauseText } from "@/features/documents/domain/medicalRequirement";
 import { ensureC1Sent, ensureMarketingOptIn } from "@/features/consents/data/followup";
-import { recordConsent } from "@/features/consents/data/legal";
+import { getCurrentLegalVersions, recordConsent } from "@/features/consents/data/legal";
 import { isPartnerBoxVisible } from "@/features/consents/data/partners";
 import { dispatchConsentReceiptIfComplete } from "@/features/consents/data/receipt";
 import { findValidConsentToken, markTokenUsed } from "@/features/consents/data/tokens";
@@ -21,7 +21,13 @@ import {
   submittedBoxesFrom,
   type ConsentBoxCode,
 } from "@/features/consents/domain/boxes";
-import { privacySlugsFor } from "@/features/consents/domain/pack";
+import {
+  isMediaRevocationCode,
+  majorityReviewOptionalBoxes,
+  majorityReviewRequiredBoxes,
+} from "@/features/consents/domain/majority";
+import { MEDIA_RELEASE_SLUG, privacySlugsFor } from "@/features/consents/domain/pack";
+import { isMinor } from "@/features/players/domain/age";
 import {
   loadPlayerWorkspace,
   persistRegistrationStatus,
@@ -118,7 +124,12 @@ async function persistAndRedirect(
 ) {
   const updated = await loadPlayerWorkspace(userId);
   if (updated) {
-    await persistRegistrationStatus(updated.registration.id, updated.projectedStatus);
+    await persistRegistrationStatus(
+      updated.registration.id,
+      updated.projectedStatus,
+      undefined,
+      updated.majorityState,
+    );
   }
   revalidatePath("/area");
   revalidatePath("/area/consensi");
@@ -349,10 +360,17 @@ export async function revokeConsentBoxAction(
 
   const code = String(formData.get("code") ?? "");
   if (!isConsentBoxCode(code)) return fail("CONSENT_REVOKE_FORBIDDEN");
+  if (workspace.majorityState === "majority_review_pending") {
+    return fail("CONSENT_MAJORITY_REVIEW_REQUIRED");
+  }
   if (workspace.evidence.isMinor && code !== "G14") {
     return fail("CONSENT_REVOKE_FORBIDDEN");
   }
-  const allowed = revocableCodes(workspace.evidence.isMinor, workspace.partnersPublished);
+  const allowed = revocableCodes(
+    workspace.evidence.isMinor,
+    workspace.partnersPublished,
+    false,
+  );
   if (!allowed.some((box) => box.code === code)) {
     return fail("CONSENT_REVOKE_FORBIDDEN");
   }
@@ -376,7 +394,7 @@ export async function revokeConsentBoxAction(
     metadata: { code },
     ...trace,
   });
-  if (code === "G14" || code.startsWith("G9") || code === "G5" || code === "G10" || code === "G11" || code === "G12" || code === "G13") {
+  if (isMediaRevocationCode(code)) {
     await notifyMediaRevocation({
       registrationId: workspace.registration.id,
       playerUserId: session.user!.id,
@@ -424,6 +442,11 @@ export async function confirmC1Action(_prev: ActionFailure | undefined, formData
   if (!found) return fail("CONSENT_TOKEN_INVALID");
   if (found.stale === "used") return fail("CONSENT_TOKEN_USED");
   if (found.stale) return fail("CONSENT_TOKEN_INVALID");
+  const birthDate = found.registration.playerProfile.birthDate;
+  if (birthDate && !isMinor(birthDate)) {
+    await markTokenUsed(found.id);
+    return fail("CONSENT_PLAYER_NOW_ADULT");
+  }
 
   const trace = await userAgentAndIp();
   await appendConsentChoice({
@@ -438,7 +461,12 @@ export async function confirmC1Action(_prev: ActionFailure | undefined, formData
   await markTokenUsed(found.id, trace.ipAddress, trace.userAgent);
   const workspace = await loadPlayerWorkspace(found.registration.playerProfile.userId);
   if (workspace) {
-    await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+    await persistRegistrationStatus(
+      workspace.registration.id,
+      workspace.projectedStatus,
+      undefined,
+      workspace.majorityState,
+    );
   }
   return { done: true as const };
 }
@@ -458,7 +486,202 @@ export async function confirmMarketingAction(_prev: ActionFailure | undefined, f
   await markTokenUsed(found.id, trace.ipAddress, trace.userAgent);
   const workspace = await loadPlayerWorkspace(found.registration.playerProfile.userId);
   if (workspace) {
-    await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+    await persistRegistrationStatus(
+      workspace.registration.id,
+      workspace.projectedStatus,
+      undefined,
+      workspace.majorityState,
+    );
   }
+  return { done: true as const };
+}
+
+export async function setOptionalConsentAction(
+  _prev: ActionFailure | undefined,
+  formData: FormData,
+) {
+  const access = await requireConsentAccount("/area/consensi");
+  if (!access.ok) return access.error;
+
+  const { session, workspace } = access;
+  if (workspace.evidence.isMinor) return fail("CONSENT_REVOKE_FORBIDDEN");
+  if (workspace.majorityState === "majority_review_pending") {
+    return fail("CONSENT_MAJORITY_REVIEW_REQUIRED");
+  }
+
+  const rateKey = await clientKey(`consent:${session.user!.id}`);
+  if (!(await consumeRateLimit(rateKey, RATE_LIMITS.consentWrite.limit, RATE_LIMITS.consentWrite.windowMs))) {
+    return fail("CONSENT_RATE_LIMITED");
+  }
+
+  const code = String(formData.get("code") ?? "");
+  const accepted = String(formData.get("accepted") ?? "") === "true";
+  if (!isConsentBoxCode(code)) return fail("CONSENT_REVOKE_FORBIDDEN");
+  const allowed = new Set(majorityReviewOptionalBoxes(workspace.partnersPublished));
+  if (!allowed.has(code)) return fail("CONSENT_REVOKE_FORBIDDEN");
+
+  const trace = await userAgentAndIp();
+  const record = await appendConsentChoice({
+    userId: session.user!.id,
+    registrationId: workspace.registration.id,
+    code,
+    accepted,
+    clauseText: it[`box${code}`],
+    actorKind: "USER",
+    actorRole: "PLAYER",
+    ...trace,
+  });
+  await writeAuditLog({
+    actorUserId: session.user!.id,
+    action: accepted ? "CONSENT_ACCEPT" : "CONSENT_REVOKE",
+    entityType: "ConsentChoice",
+    entityId: record.id,
+    metadata: { code, accepted },
+    ...trace,
+  });
+  if (code === "M4" && accepted) {
+    await ensureMarketingOptIn(workspace.registration.id);
+  }
+  if (!accepted && isMediaRevocationCode(code)) {
+    await notifyMediaRevocation({
+      registrationId: workspace.registration.id,
+      playerUserId: session.user!.id,
+      playerName: `${workspace.profile.firstName} ${workspace.profile.lastName}`.trim(),
+      codes: [code],
+    });
+  }
+
+  revalidatePath("/area");
+  revalidatePath("/area/consensi");
+  return undefined;
+}
+
+export async function confirmMajorityConsentsAction(
+  _prev: ActionFailure | undefined,
+  formData: FormData,
+) {
+  const access = await requireConsentAccount("/area/consensi");
+  if (!access.ok) return access.error;
+
+  const { session, workspace } = access;
+  if (workspace.majorityState === "majority_review_complete") {
+    revalidatePath("/area");
+    revalidatePath("/area/consensi");
+    return { done: true as const };
+  }
+  if (workspace.majorityState !== "majority_review_pending") {
+    return fail("CONSENT_MAJORITY_REVIEW_REQUIRED");
+  }
+
+  const rateKey = await clientKey(`consent:${session.user!.id}`);
+  if (!(await consumeRateLimit(rateKey, RATE_LIMITS.consentWrite.limit, RATE_LIMITS.consentWrite.windowMs))) {
+    return fail("CONSENT_RATE_LIMITED");
+  }
+
+  const required = majorityReviewRequiredBoxes(workspace.registration.category, workspace.partnersPublished);
+  const optional = majorityReviewOptionalBoxes(workspace.partnersPublished);
+  const codes = [...required, ...optional];
+  const boxes = submittedBoxesFrom(formData, codes);
+  const acceptedByCode = new Map(boxes.map((box) => [box.code, box.accepted]));
+  if (required.some((code) => !acceptedByCode.get(code))) {
+    return fail("CONSENT_BOX_REQUIRED");
+  }
+
+  const privacySlugs = privacySlugsFor(false);
+  const slugs = [...privacySlugs, MEDIA_RELEASE_SLUG];
+  const currentVersions = await getCurrentLegalVersions(slugs);
+  const existing = await prisma.consentRecord.findMany({
+    where: {
+      registrationId: workspace.registration.id,
+      actorKind: "USER",
+      accepted: true,
+      legalDocumentVersion: { isCurrent: true, legalDocument: { slug: { in: slugs } } },
+    },
+    select: { legalDocumentVersion: { select: { legalDocument: { select: { slug: true } } } } },
+  });
+  const recorded = new Set(existing.map((row) => row.legalDocumentVersion.legalDocument.slug));
+  const trace = await userAgentAndIp();
+
+  for (const slug of slugs) {
+    const accepted = formData.get(`accept:${slug}`) === "on";
+    const versionId = String(formData.get(`version:${slug}`) ?? "");
+    if (!accepted || !versionId) return fail("CONSENT_REQUIRED_UNCHECKED");
+    const current = currentVersions.find((row) => row.legalDocument.slug === slug);
+    if (!current || current.id !== versionId) return fail("CONSENT_VERSION_STALE");
+    if (recorded.has(slug)) continue;
+    const stored = await recordConsent({
+      userId: session.user!.id,
+      registrationId: workspace.registration.id,
+      versionId,
+      consentType: slug === MEDIA_RELEASE_SLUG ? "OPTIONAL" : "REQUIRED",
+      accepted: true,
+      actorKind: "USER",
+      actorRole: "PLAYER",
+      ...trace,
+    });
+    if (!stored.ok) return fail("CONSENT_VERSION_STALE");
+    await writeAuditLog({
+      actorUserId: session.user!.id,
+      action: "CONSENT_ACCEPT",
+      entityType: "ConsentRecord",
+      entityId: stored.record.id,
+      metadata: { slug: stored.slug, versionId, version: stored.version },
+      ...trace,
+    });
+  }
+
+  const termsVersionId = String(formData.get("version:terms") ?? "") || null;
+  const mediaVersionId = String(formData.get(`version:${MEDIA_RELEASE_SLUG}`) ?? "") || null;
+  await appendBoxSet({
+    userId: session.user!.id,
+    registrationId: workspace.registration.id,
+    legalDocumentVersionId: mediaVersionId ?? termsVersionId,
+    actorKind: "USER",
+    actorRole: "PLAYER",
+    boxes: boxes.map((box) => ({
+      ...box,
+      clauseText: consentClauseText(box.code, workspace.registration.medicalCertificateKind),
+    })),
+    ...trace,
+  });
+
+  const inheritedMedia = ["M7", "M8", "M9", "M10", "M11"] as const;
+  const revokedMedia = inheritedMedia.filter((code) => {
+    const wasOn = workspace.inheritedDefaults[code] === true;
+    return wasOn && acceptedByCode.get(code) === false;
+  });
+  if (revokedMedia.length > 0) {
+    await notifyMediaRevocation({
+      registrationId: workspace.registration.id,
+      playerUserId: session.user!.id,
+      playerName: `${workspace.profile.firstName} ${workspace.profile.lastName}`.trim(),
+      codes: [...revokedMedia],
+    });
+  }
+
+  if (acceptedByCode.get("M4")) {
+    await ensureMarketingOptIn(workspace.registration.id);
+  }
+
+  await writeAuditLog({
+    actorUserId: session.user!.id,
+    action: "MAJORITY_CONSENT_REVIEW",
+    entityType: "Registration",
+    entityId: workspace.registration.id,
+    metadata: { registrationId: workspace.registration.id, codes: codes.join(",") },
+    ...trace,
+  });
+
+  const updated = await loadPlayerWorkspace(session.user!.id);
+  if (updated) {
+    await persistRegistrationStatus(
+      updated.registration.id,
+      updated.projectedStatus,
+      undefined,
+      updated.majorityState,
+    );
+  }
+  revalidatePath("/area");
+  revalidatePath("/area/consensi");
   return { done: true as const };
 }

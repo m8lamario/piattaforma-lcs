@@ -85,11 +85,14 @@ export const MARKETING_CODE = { adult: "M4", minor: "G6" } as const;
 export const PARTNER_CODE = { adult: "M5", minor: "G7" } as const;
 export const OPTOUT_CODE = { adult: "M6", minor: "G8" } as const;
 
+export type ConsentActorKind = "USER" | "GUARDIAN_LINK" | "SYSTEM";
+
 export type ChoiceSnapshot = {
   code: string;
   accepted: boolean;
   value?: string | null;
   createdAt: number;
+  actorKind?: ConsentActorKind;
 };
 
 export function isConsentBoxCode(value: string): value is ConsentBoxCode {
@@ -191,12 +194,28 @@ export function isBoxActive(
     needsAgreement: boolean;
     map: Map<string, ChoiceSnapshot>;
     marketingOptIn?: boolean;
+    pendingReview?: boolean;
+    publicationAuthorizationStatus?: string | null;
   },
 ) {
+  const gated =
+    isGatedMinorMediaCode(code) ||
+    (input.pendingReview && (code === "M7" || code === "M8" || code === "M9" || code === "M10" || code === "M11"));
+  if (
+    (input.isMinor || input.pendingReview) &&
+    input.publicationAuthorizationStatus === "REVOKED" &&
+    (gated || code === "G5")
+  ) {
+    return false;
+  }
   if (!latestAccepted(input.map, code)) return false;
   if (code === "M4" || code === "G6") return Boolean(input.marketingOptIn);
-  if (isGatedMinorMediaCode(code)) {
-    return mediaActivation(input);
+  if (isGatedMinorMediaCode(code) || (input.pendingReview && gated)) {
+    return mediaActivation({
+      isMinor: true,
+      needsAgreement: input.pendingReview ? true : input.needsAgreement,
+      map: input.map,
+    });
   }
   return true;
 }
@@ -223,33 +242,70 @@ export function publicationFlags(input: {
   isMinor: boolean;
   needsAgreement: boolean;
   map: Map<string, ChoiceSnapshot>;
+  pendingReview?: boolean;
+  publicationAuthorizationStatus?: string | null;
 }): PublicationFlags {
-  const pending = input.isMinor && g3Value(input.map) === "OTHER_PARENT" && !latestAccepted(input.map, "C1");
-  const active = (code: ConsentBoxCode) => isBoxActive(code, input);
-  if (!input.isMinor) {
+  const inheritMinor = input.isMinor || Boolean(input.pendingReview);
+  if (inheritMinor && input.publicationAuthorizationStatus === "REVOKED") {
     return {
-      status: active("M7") ? "publishable" : "not_publishable",
-      channels: active("M7"),
-      promotion: active("M8"),
-      sponsor: active("M9"),
-      press: active("M10"),
-      interviews: active("M11"),
-      fullSurname: true,
+      status: "not_publishable",
+      channels: false,
+      promotion: false,
+      sponsor: false,
+      press: false,
+      interviews: false,
+      fullSurname: false,
     };
   }
+  const minorInput = {
+    isMinor: true,
+    needsAgreement: input.pendingReview ? true : input.needsAgreement,
+    map: input.map,
+    pendingReview: input.pendingReview,
+    publicationAuthorizationStatus: input.publicationAuthorizationStatus,
+  };
+  const pendingOther =
+    inheritMinor && g3Value(input.map) === "OTHER_PARENT" && !latestAccepted(input.map, "C1");
+  if (inheritMinor) {
+    const active = (code: ConsentBoxCode) => isBoxActive(code, minorInput);
+    return {
+      status: pendingOther
+        ? input.pendingReview
+          ? "not_publishable"
+          : "pending_other_parent"
+        : active("G9")
+          ? "publishable"
+          : "not_publishable",
+      channels: active("G9"),
+      promotion: active("G10"),
+      sponsor: active("G11"),
+      press: active("G12"),
+      interviews: active("G13"),
+      fullSurname: active("G5"),
+    };
+  }
+  const active = (code: ConsentBoxCode) => isBoxActive(code, input);
   return {
-    status: pending ? "pending_other_parent" : active("G9") ? "publishable" : "not_publishable",
-    channels: active("G9"),
-    promotion: active("G10"),
-    sponsor: active("G11"),
-    press: active("G12"),
-    interviews: active("G13"),
-    fullSurname: active("G5"),
+    status: active("M7") ? "publishable" : "not_publishable",
+    channels: active("M7"),
+    promotion: active("M8"),
+    sponsor: active("M9"),
+    press: active("M10"),
+    interviews: active("M11"),
+    fullSurname: true,
   };
 }
 
-export function revocableCodes(isMinor: boolean, partnersPublished: boolean) {
-  return boxesFor({ isMinor, partnersPublished }).filter(
+export function revocableCodes(
+  isMinor: boolean,
+  partnersPublished: boolean,
+  pendingReview = false,
+) {
+  if (pendingReview) return [];
+  if (isMinor) {
+    return CONSENT_BOXES.filter((box) => box.code === "G14");
+  }
+  return boxesFor({ isMinor: false, partnersPublished }).filter(
     (box) => box.kind === "optional" || box.kind === "opt_out",
   );
 }

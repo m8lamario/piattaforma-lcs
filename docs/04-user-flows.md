@@ -201,6 +201,23 @@ Admin lista registrazioni filtrabili per edizione, squadra, stato.
 
 `/admin/assistente` è solo Super Admin (`platform:admin`). Timeline delle azioni MCP (letture nascoste salvo filtro), contatori (approvati/segnalati oggi e settimana `Europe/Rome`, email inviate, proposte aperte, errori), conferma o annullo delle bozze email, applicazione/annullo/undo delle correzioni nome-cognome, export CSV. Org Admin non vede la voce. L’agente non scrive il foglio Google: legge `payment_id` e l’upsert in colonna U resta fuori da questa repo.
 
+## 6c. Compleanno 18 anni
+
+```mermaid
+flowchart TD
+  birthday["Compleanno civile Europe/Rome"] --> state["majorityConsentState"]
+  state -->|atti G* o enrollment| pending["majority_review_pending"]
+  state -->|nessun atto minore| wizard["adult_wizard"]
+  pending --> banner["Banner /area e /area/consensi"]
+  pending --> cron["Job /api/jobs/majority-notice"]
+  cron --> mail["Email e notifica solo al giocatore"]
+  banner --> review["Conferma M1/M2/(M3)/M4-M11"]
+  review --> complete["majority_review_complete"]
+  complete --> toggle["On/off M4-M11"]
+```
+
+I link genitore e C1 si chiudono lo stesso giorno. `APPROVED` resta `APPROVED`. Durante la revisione i media partner vedono gli usi effettivi ereditati, non uno sblocco silenzioso.
+
 ## 7. Pagamento
 
 ```mermaid

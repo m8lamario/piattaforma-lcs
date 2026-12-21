@@ -587,6 +587,7 @@ export async function adminResendGuardianEmailAction(
   });
   if (!result.ok) {
     if (result.reason === "withdrawn") return fail("REGISTRATION_WITHDRAWN");
+    if (result.reason === "majority") return fail("CONSENT_PLAYER_NOW_ADULT");
     if (result.reason === "failed") return fail("EMAIL_SEND_FAILED");
     return fail("RESOURCE_NOT_FOUND");
   }
@@ -618,6 +619,7 @@ export async function resetGuardianAuthorizationAction(
   });
   if (!result.ok) {
     if (result.reason === "withdrawn") return fail("REGISTRATION_WITHDRAWN");
+    if (result.reason === "majority") return fail("CONSENT_PLAYER_NOW_ADULT");
     return fail("RESOURCE_NOT_FOUND");
   }
   revalidatePath("/admin/giocatori");

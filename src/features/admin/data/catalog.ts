@@ -186,6 +186,7 @@ export async function getPlayerAdmin(profileId: string) {
       id: true,
       firstName: true,
       lastName: true,
+      birthDate: true,
       fiscalCode: true,
       phone: true,
       shirtSize: true,

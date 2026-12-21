@@ -308,7 +308,12 @@ export async function restoreRemovedRegistration(input: {
   try {
     const refreshed = await loadPlayerWorkspace(plan.userId, plan.registrationId);
     if (refreshed && refreshed.registration.id === plan.registrationId) {
-      await persistRegistrationStatus(plan.registrationId, refreshed.projectedStatus);
+      await persistRegistrationStatus(
+        plan.registrationId,
+        refreshed.projectedStatus,
+        undefined,
+        refreshed.majorityState,
+      );
     }
   } catch {
     logger.error("registration.restore_status_refresh_failed", { registrationId: plan.registrationId });

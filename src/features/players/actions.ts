@@ -142,7 +142,12 @@ export async function savePersonalDataAction(
 
   const updated = await loadPlayerWorkspace(access.session.user!.id);
   if (updated) {
-    await persistRegistrationStatus(updated.registration.id, updated.projectedStatus);
+    await persistRegistrationStatus(
+      updated.registration.id,
+      updated.projectedStatus,
+      undefined,
+      updated.majorityState,
+    );
   }
 
   const trace = await userAgentAndIp();
@@ -255,7 +260,12 @@ export async function saveGuardianAction(
 
   const updated = await loadPlayerWorkspace(access.session.user!.id);
   if (updated) {
-    await persistRegistrationStatus(updated.registration.id, updated.projectedStatus);
+    await persistRegistrationStatus(
+      updated.registration.id,
+      updated.projectedStatus,
+      undefined,
+      updated.majorityState,
+    );
     const previousEmail = access.workspace.guardian?.email?.trim().toLowerCase() ?? "";
     const nextEmail = parsed.data.email.trim().toLowerCase();
     const openAuth = await latestEnrollmentAuthorization(updated.registration.id);

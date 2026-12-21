@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { confirmC1Action } from "@/features/consents/actions";
 import { findValidConsentToken } from "@/features/consents/data/tokens";
 import { TokenConfirmForm } from "@/features/consents/ui/TokenConfirmForm";
+import { isMinor } from "@/features/players/domain/age";
 import { isWellFormedInviteToken } from "@/features/teams/domain/token";
 import { it } from "@/shared/i18n/it";
 import { PublicShell } from "@/shared/ui/PublicShell";
@@ -14,6 +15,19 @@ export default async function ConfirmParentPage({ params }: Props) {
   if (!isWellFormedInviteToken(token)) notFound();
   const found = await findValidConsentToken(token, "C1");
   if (!found) notFound();
+  const birthDate = found.registration.playerProfile.birthDate;
+  if (birthDate && !isMinor(birthDate)) {
+    return (
+      <PublicShell>
+        <main className={styles.main}>
+          <section className={styles.auth}>
+            <h1>{it.confirmC1Title}</h1>
+            <p>{it.guardianLinkMajorityBlocked}</p>
+          </section>
+        </main>
+      </PublicShell>
+    );
+  }
 
   return (
     <PublicShell>

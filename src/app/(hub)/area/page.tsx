@@ -36,7 +36,12 @@ function scheduleWorkspaceFollowUp(workspace: PlayerWorkspace | null, viewing: b
   if (!workspace || viewing) return;
   after(async () => {
     if (workspace.projectedStatus !== workspace.registration.status) {
-      await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+      await persistRegistrationStatus(
+        workspace.registration.id,
+        workspace.projectedStatus,
+        undefined,
+        workspace.majorityState,
+      );
     }
     await Promise.all([
       maybeSendC1Reminder(workspace.registration.id).catch(() => undefined),
@@ -264,6 +269,7 @@ export default async function AreaPage() {
           publication={workspace.publication}
           guardianResend={guardianResend}
           rosterLocked={workspace.registration.rosterLocked}
+          majorityReviewPending={workspace.majorityState === "majority_review_pending"}
         />
       </>
     );

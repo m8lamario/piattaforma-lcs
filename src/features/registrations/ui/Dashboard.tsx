@@ -17,6 +17,7 @@ import { registrationStatusLabel, registrationStatusTone } from "@/features/regi
 import { StatusChip } from "@/shared/ui/StatusChip";
 import { IdentityConflictPanel } from "@/features/players/ui/IdentityConflictPanel";
 import { GuardianEmailAlert } from "@/features/consents/ui/GuardianEmailAlert";
+import { MajorityNoticeBanner } from "@/features/consents/ui/MajorityNoticeBanner";
 import type { GuardianResendTarget } from "@/features/players/ui/GuardianResendButton";
 import {
   hasUndeliverableGuardianEmail,
@@ -91,6 +92,7 @@ type Props = {
   publication?: PublicationFlags | null;
   guardianResend?: GuardianResendTarget | null;
   rosterLocked?: boolean;
+  majorityReviewPending?: boolean;
 };
 
 export function RegistrationDashboard({
@@ -114,6 +116,7 @@ export function RegistrationDashboard({
   publication = null,
   guardianResend = null,
   rosterLocked = false,
+  majorityReviewPending = false,
 }: Props) {
   const hero = nextHero(checklist);
   const hrefStep = hero.code === "DONE" ? "riepilogo" : (REQUIREMENT_STEP[hero.code] ?? "dati");
@@ -175,6 +178,7 @@ export function RegistrationDashboard({
 
   return (
     <div className={styles.canvas}>
+      {majorityReviewPending ? <MajorityNoticeBanner /> : null}
       <PageHeader
         kicker={`${competitionName} · ${editionName}`}
         title={category === "STAFF" ? it.staffAreaTitle : it.areaTitle}

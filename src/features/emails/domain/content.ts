@@ -208,6 +208,15 @@ const SPECS: Record<EmailTemplateKey, (ctx: SpecContext) => EmailVisualSpec> = {
     ctaUrl: url(vars, "areaUrl"),
     tone: "warning",
   }),
+  MAJORITY_NOTICE: ({ vars, subject }) => ({
+    heading: vars.title || subject,
+    preheader: it.emailMajorityNoticePreheader,
+    intro: t(it.emailMajorityNoticeIntro, vars),
+    details: [],
+    ctaLabel: it.emailCtaOpenConsents,
+    ctaUrl: url(vars, "link"),
+    tone: "neutral",
+  }),
   LEGAL_VERSION_NOTICE: ({ vars, subject }) => ({
     heading: vars.title || subject,
     preheader: it.emailLegalVersionPreheader,

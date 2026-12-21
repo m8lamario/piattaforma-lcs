@@ -2,7 +2,12 @@ import type { Prisma } from "@generated/client";
 import { prisma } from "@/shared/lib/prisma";
 import { liveTeamId } from "@/features/teams/domain/mergedTeam";
 import { isMinor, needsMediaAgreement } from "@/features/players/domain/age";
-import { g3Value, latestChoices, mediaBoxesRecorded, privacyBoxesComplete, publicationFlags } from "@/features/consents/domain/boxes";
+import { g3Value, latestChoices, publicationFlags } from "@/features/consents/domain/boxes";
+import {
+  majorityConsentState,
+  mediaRecordedForMajority,
+  privacyCompleteForMajority,
+} from "@/features/consents/domain/majority";
 import { isOpenAuthorizationStatus } from "@/features/consents/domain/guardianAuth";
 import { isPartnerBoxVisible } from "@/features/consents/data/partners";
 import { isMediaComplete, isPrivacyPackComplete, type CurrentConsent } from "@/features/consents/domain/pack";
@@ -95,7 +100,7 @@ export async function listTeamRoster(teamId: string, db: RosterDb = prisma) {
         consentChoices: {
           distinct: ["code"],
           orderBy: [{ code: "asc" }, { createdAt: "desc" }],
-          select: { code: true, accepted: true, value: true, createdAt: true },
+          select: { code: true, accepted: true, value: true, createdAt: true, actorKind: true },
         },
         consentRecords: {
           where: { legalDocumentVersion: { isCurrent: true } },
@@ -139,6 +144,7 @@ export async function listTeamRoster(teamId: string, db: RosterDb = prisma) {
           accepted: row.accepted,
           value: row.value,
           createdAt: row.createdAt.getTime(),
+          actorKind: row.actorKind,
         })),
       );
       const isStaff = registration.category === "STAFF";
@@ -172,6 +178,13 @@ export async function listTeamRoster(teamId: string, db: RosterDb = prisma) {
         secondaryEmail: secondaryGuardian?.email,
         g3: g3Value(map),
       });
+      const majorityState = majorityConsentState({
+        birthDate,
+        choices: [...map.values()],
+        enrollmentAuthorized: enrollment?.status === "AUTHORIZED",
+        category: registration.category,
+      });
+      const pendingReview = majorityState === "majority_review_pending";
       const guardianState: RosterGuardianState = !isMinorPlayer
         ? "na"
         : enrollment?.status === "AUTHORIZED"
@@ -247,14 +260,16 @@ export async function listTeamRoster(teamId: string, db: RosterDb = prisma) {
           isMinor: isMinorPlayer,
           needsAgreement: birthDate ? needsMediaAgreement(birthDate) : false,
           map,
+          pendingReview,
+          publicationAuthorizationStatus: publication?.status,
         }),
         emailVerified: Boolean(registration.playerProfile.user.emailVerified),
         guardianState,
         personalDataComplete: hasCompletePersonalData(registration.playerProfile, { requireShirtSize: !isStaff }),
         privacyComplete:
           isPrivacyPackComplete(isMinorPlayer, consents) &&
-          privacyBoxesComplete(isMinorPlayer, partnersPublished, map, registration.category),
-        mediaComplete: isMediaComplete(true, mediaBoxesRecorded(isMinorPlayer, map) ? "submitted" : "none"),
+          privacyCompleteForMajority(majorityState, partnersPublished, map, registration.category),
+        mediaComplete: isMediaComplete(true, mediaRecordedForMajority(majorityState, map) ? "submitted" : "none"),
         sportEligible: eligibility.eligible,
       }),
       };

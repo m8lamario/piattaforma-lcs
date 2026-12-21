@@ -30,6 +30,7 @@ import { GUARDIAN_LINK_DAYS, GUARDIAN_REMINDER_DAYS, appOrigin } from "@/shared/
 import { writeAuditLog } from "@/shared/lib/audit";
 import { prisma } from "@/shared/lib/prisma";
 import { it } from "@/shared/i18n/it";
+import { guardianLinkBlockedByMajority } from "@/features/consents/domain/majority";
 import type { ActorKind, GuardianAuthorizationType } from "@generated/client";
 
 function daysFromNow(days: number) {
@@ -107,6 +108,13 @@ export async function requestEnrollmentAuthorization(input: {
   playerName: string;
   tournamentName: string;
 }) {
+  const profile = await prisma.playerProfile.findUnique({
+    where: { id: input.playerProfileId },
+    select: { birthDate: true },
+  });
+  if (guardianLinkBlockedByMajority(profile?.birthDate)) {
+    return { ok: false as const, reason: "majority" as const };
+  }
   const current = await prisma.guardianAuthorization.findFirst({
     where: {
       registrationId: input.registrationId,
@@ -273,6 +281,13 @@ export async function requestPublicationAuthorization(input: {
   playerName: string;
   tournamentName: string;
 }) {
+  const profile = await prisma.playerProfile.findUnique({
+    where: { id: input.playerProfileId },
+    select: { birthDate: true },
+  });
+  if (guardianLinkBlockedByMajority(profile?.birthDate)) {
+    return { ok: false as const, reason: "majority" as const };
+  }
   const existing = await prisma.guardianAuthorization.findFirst({
     where: {
       registrationId: input.registrationId,
@@ -423,6 +438,9 @@ export async function submitGuardianAuthorization(input: {
   if (!found) return { ok: false as const, reason: "invalid" as const };
   if (found.stale === "used") return { ok: false as const, reason: "used" as const };
   if (found.stale) return { ok: false as const, reason: "invalid" as const };
+  if (guardianLinkBlockedByMajority(found.registration.playerProfile.birthDate)) {
+    return { ok: false as const, reason: "majority" as const };
+  }
   const authorization = found.authorization;
   if (!authorization) return { ok: false as const, reason: "invalid" as const };
 
@@ -708,7 +726,12 @@ export async function submitGuardianAuthorization(input: {
 
   const workspace = await loadPlayerWorkspace(playerUserId);
   if (workspace) {
-    await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+    await persistRegistrationStatus(
+      workspace.registration.id,
+      workspace.projectedStatus,
+      undefined,
+      workspace.majorityState,
+    );
     if (!input.refuse) {
       await dispatchConsentReceiptIfComplete({
         userId: playerUserId,
@@ -733,6 +756,9 @@ export async function submitGuardianRevocation(input: {
   if (!found) return { ok: false as const, reason: "invalid" as const };
   if (found.stale === "used") return { ok: false as const, reason: "used" as const };
   if (found.stale) return { ok: false as const, reason: "invalid" as const };
+  if (guardianLinkBlockedByMajority(found.registration.playerProfile.birthDate)) {
+    return { ok: false as const, reason: "majority" as const };
+  }
   const authorization = found.authorization;
   if (!authorization || authorization.status !== "AUTHORIZED") {
     return { ok: false as const, reason: "invalid" as const };
@@ -802,7 +828,12 @@ export async function submitGuardianRevocation(input: {
 
   const workspace = await loadPlayerWorkspace(playerUserId);
   if (workspace) {
-    await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+    await persistRegistrationStatus(
+      workspace.registration.id,
+      workspace.projectedStatus,
+      undefined,
+      workspace.majorityState,
+    );
   }
 
   return { ok: true as const, registrationUserId: playerUserId, codes };
@@ -865,7 +896,7 @@ export async function maybeSendGuardianReminder(registrationId: string) {
       authorization: true,
       registration: {
         include: {
-          playerProfile: { select: { firstName: true, lastName: true, userId: true } },
+          playerProfile: { select: { firstName: true, lastName: true, userId: true, birthDate: true } },
           team: { include: { edition: { include: { competition: true } } } },
         },
       },
@@ -873,6 +904,7 @@ export async function maybeSendGuardianReminder(registrationId: string) {
     orderBy: { createdAt: "desc" },
   });
   if (!pending?.authorization || !isOpenAuthorizationStatus(pending.authorization.status)) return;
+  if (guardianLinkBlockedByMajority(pending.registration.playerProfile.birthDate)) return;
   const due = pending.createdAt.getTime() + GUARDIAN_REMINDER_DAYS * 24 * 60 * 60 * 1000;
   if (Date.now() < due) return;
 
@@ -970,6 +1002,9 @@ export async function sendPublicationAuthorization(input: {
       playerName: `${registration.playerProfile.firstName} ${registration.playerProfile.lastName}`.trim(),
       tournamentName: `${registration.team.edition.competition.name} — ${registration.team.edition.name}`,
     });
+    if (!requested.ok) {
+      return { ok: false as const, reason: requested.reason };
+    }
     const next = await loadUserEmailDelivery(
       USER_EMAIL_OPS.guardianPublication(requested.authorizationId, secondary.email),
     );
@@ -988,10 +1023,13 @@ export async function sendPublicationAuthorization(input: {
   const registration = await prisma.registration.findUnique({
     where: { id: input.registrationId },
     include: {
-      playerProfile: { select: { firstName: true, lastName: true, userId: true } },
+      playerProfile: { select: { firstName: true, lastName: true, userId: true, birthDate: true } },
     },
   });
   if (!registration) return { ok: false as const, reason: "not_found" as const };
+  if (guardianLinkBlockedByMajority(registration.playerProfile.birthDate)) {
+    return { ok: false as const, reason: "majority" as const };
+  }
 
   const issued = await issueLinkToken({
     purpose: "PUBLICATION",
@@ -1058,6 +1096,7 @@ export async function adminResendGuardianLink(input: {
           userId: true,
           firstName: true,
           lastName: true,
+          birthDate: true,
           guardians: true,
         },
       },
@@ -1067,6 +1106,9 @@ export async function adminResendGuardianLink(input: {
   if (!registration) return { ok: false as const, reason: "not_found" as const };
   if (isTerminalRegistrationStatus(registration.status)) {
     return { ok: false as const, reason: "withdrawn" as const };
+  }
+  if (guardianLinkBlockedByMajority(registration.playerProfile.birthDate)) {
+    return { ok: false as const, reason: "majority" as const };
   }
 
   const playerName = `${registration.playerProfile.firstName} ${registration.playerProfile.lastName}`.trim();
@@ -1176,13 +1218,16 @@ export async function resetEnrollmentAuthorization(input: {
   const registration = await prisma.registration.findUnique({
     where: { id: input.registrationId },
     include: {
-      playerProfile: { select: { id: true, userId: true, firstName: true, lastName: true } },
+      playerProfile: { select: { id: true, userId: true, firstName: true, lastName: true, birthDate: true } },
       team: { include: { edition: { include: { competition: true } } } },
     },
   });
   if (!registration) return { ok: false as const, reason: "not_found" as const };
   if (isTerminalRegistrationStatus(registration.status)) {
     return { ok: false as const, reason: "withdrawn" as const };
+  }
+  if (guardianLinkBlockedByMajority(registration.playerProfile.birthDate)) {
+    return { ok: false as const, reason: "majority" as const };
   }
 
   const authorization = await latestEnrollmentAuthorization(input.registrationId);
@@ -1249,7 +1294,12 @@ export async function resetEnrollmentAuthorization(input: {
 
   const workspace = await loadPlayerWorkspace(registration.playerProfile.userId);
   if (workspace) {
-    await persistRegistrationStatus(workspace.registration.id, workspace.projectedStatus);
+    await persistRegistrationStatus(
+      workspace.registration.id,
+      workspace.projectedStatus,
+      undefined,
+      workspace.majorityState,
+    );
   }
 
   return { ok: true as const, authorizationId: authorization.id };
