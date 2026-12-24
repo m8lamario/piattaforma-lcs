@@ -37,7 +37,7 @@ La documentazione in [`docs/`](docs/) è la fonte di verità del progetto. Prima
 ## Avvio locale
 
 1. Copiare `.env.example` in `.env`.
-2. Impostare `DATABASE_URL` e `AUTH_SECRET`.
+2. Impostare `DATABASE_URL`, `AUTH_SECRET` e, per il seed, `SEED_DEFAULT_PASSWORD`.
 3. `npm install`
 4. `npm run db:generate`
 5. `npm run db:migrate` (quando PostgreSQL è disponibile)
@@ -49,11 +49,17 @@ La foundation **non** include il wizard di iscrizione. **M1–M7** del roadmap v
 
 Seed di sviluppo (`npm run db:seed`):
 
-- `rep@gmail.com` / `CiaoCiao` — rappresentante, area `/squadra`
-- `org@gmail.com` / `CiaoCiao`
-- `super@gmail.com` / `CiaoCiao`
+Il seed è solo per un database locale o di CI. Non eseguirlo su ambienti condivisi o di produzione.
 
-Cambiare queste password prima di qualsiasi ambiente condiviso.
+1. Copiare `.env.example` in `.env` se non è già stato fatto.
+2. Impostare `SEED_DEFAULT_PASSWORD` con una password locale di almeno 8 caratteri. Non committare il valore e non riusare password di ambienti reali.
+3. Eseguire `npm run db:seed`.
+
+Senza `SEED_DEFAULT_PASSWORD` lo script si interrompe. Con `NODE_ENV=production` il seed viene rifiutato.
+
+Un re-seed aggiorna i dati demo ma **non** sovrascrive le password degli utenti già presenti. Per reimpostarle in locale, impostare `SEED_RESET_PASSWORDS=true` e rieseguire il seed.
+
+Se un seed precedente è mai stato eseguito su un database condiviso o di produzione, ruotare manualmente le password di quegli account.
 
 ## Principi
 
