@@ -7,6 +7,35 @@ import { hashPassword } from "../src/features/auth/domain/password";
 import { LEGAL_CATALOG } from "../src/features/consents/domain/catalog";
 import { MAX_UPLOAD_BYTES } from "../src/shared/config/app";
 
+const MIN_SEED_PASSWORD_LENGTH = 8;
+
+function assertSeedAllowed() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Seed disabilitato in produzione. Eseguirlo solo su un database locale o di CI, mai su ambienti condivisi.",
+    );
+  }
+}
+
+function readSeedPassword() {
+  const password = process.env.SEED_DEFAULT_PASSWORD?.trim() ?? "";
+  if (!password) {
+    throw new Error(
+      "SEED_DEFAULT_PASSWORD mancante. Impostare la variabile d'ambiente prima di eseguire il seed.",
+    );
+  }
+  if (password.length < MIN_SEED_PASSWORD_LENGTH) {
+    throw new Error(
+      `SEED_DEFAULT_PASSWORD deve avere almeno ${MIN_SEED_PASSWORD_LENGTH} caratteri.`,
+    );
+  }
+  return password;
+}
+
+assertSeedAllowed();
+const seedPassword = readSeedPassword();
+const resetSeedPasswords = process.env.SEED_RESET_PASSWORDS === "true";
+
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error("DATABASE_URL mancante");
@@ -33,15 +62,28 @@ const CUPS = [
 ];
 
 async function upsertUser(email: string, password: string, name: string) {
-  const passwordHash = await hashPassword(password);
-  return prisma.user.upsert({
+  const existing = await prisma.user.findUnique({
     where: { email },
-    update: { passwordHash, name },
-    create: {
-      email,
+    select: { id: true },
+  });
+
+  if (!existing) {
+    return prisma.user.create({
+      data: {
+        email,
+        name,
+        passwordHash: await hashPassword(password),
+        emailVerified: new Date(),
+      },
+    });
+  }
+
+  // Re-seed aggiorna il nome, ma non la password, salvo reset esplicito.
+  return prisma.user.update({
+    where: { email },
+    data: {
       name,
-      passwordHash,
-      emailVerified: new Date(),
+      ...(resetSeedPasswords ? { passwordHash: await hashPassword(password) } : {}),
     },
   });
 }
@@ -168,22 +210,22 @@ async function ensureRepDemoTeam(input: { userId: string; email: string; edition
 async function main() {
   const superAdmin = await upsertUser(
     "it@estudentsleague.it",
-    "CiaoCiao",
+    seedPassword,
     "Super Admin",
   );
   const orgAdmin = await upsertUser(
     "amministrazione@estudentsleague.it",
-    "CiaoCiao",
+    seedPassword,
     "Organization Admin",
   );
   const rep = await upsertUser(
     "rep@gmail.com",
-    "CiaoCiao",
+    seedPassword,
     "Rappresentante Demo",
   );
   const supervisor = await upsertUser(
     "supervisore@estudentsleague.it",
-    "CiaoCiao",
+    seedPassword,
     "Supervisore Demo",
   );
 

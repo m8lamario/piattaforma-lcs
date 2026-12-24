@@ -25,6 +25,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/esl_player_hub?schema=public
       AUTH_SECRET: ci-secret-at-least-32-characters-long-value
       AUTH_URL: http://localhost:3000
+      # Solo per il Postgres effimero di CI. Non usare questo valore fuori da CI.
+      SEED_DEFAULT_PASSWORD: ci-seed-password-local-only
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
