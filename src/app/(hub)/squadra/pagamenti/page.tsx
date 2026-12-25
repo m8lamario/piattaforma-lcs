@@ -98,7 +98,7 @@ export default async function TeamPaymentsPage({ searchParams }: Props) {
         outcome={query.esito}
         batchStatus={returnBatch?.status ?? (lazy.completed ? "SUCCEEDED" : null)}
       />
-      <Panel title={it.teamBatchCardTitle} description={it.teamBatchPageHelp} icon="payment" flush>
+      <Panel title={it.teamBatchCardTitle} icon="payment" flush>
         <TeamBatchCheckout
           teamId={team.id}
           people={data.people}

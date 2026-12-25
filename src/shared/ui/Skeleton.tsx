@@ -271,7 +271,33 @@ export function TeamPaymentsSkeleton() {
     <DelayedSkeleton>
       <Region label={it.skeletonTeamPaymentsLabel} className={styles.team}>
         <HeaderBones />
-        <PanelBones rows={5} avatar />
+        <div className={styles.card}>
+          <div className={styles.cardHead}>
+            <Skeleton variant="block" className={styles.cardIcon} />
+            <Skeleton width="9rem" height="var(--text-md)" />
+          </div>
+          <div className={styles.paymentFilters}>
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} variant="chip" className={styles.paymentFilter} />
+            ))}
+          </div>
+          <ul className={styles.cardRows}>
+            {Array.from({ length: 5 }, (_, index) => (
+              <li key={index} className={styles.paymentRow}>
+                <Skeleton variant="block" className={styles.paymentCheck} />
+                <Skeleton variant="circle" className={styles.paymentAvatar} />
+                <span className={styles.stack} style={{ gap: "var(--space-1)", flex: 1, minWidth: 0 }}>
+                  <Skeleton width="10rem" />
+                  <Skeleton width="5rem" />
+                </span>
+                <span className={styles.paymentEnd}>
+                  <Skeleton width="3.5rem" />
+                  <Skeleton variant="chip" width="4.25rem" />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
         <PanelBones rows={2} />
       </Region>
     </DelayedSkeleton>

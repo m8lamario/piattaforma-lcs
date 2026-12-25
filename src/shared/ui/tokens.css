@@ -36,6 +36,7 @@
   --shadow-soft: 0 1px 0 var(--color-hairline);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-pop: 0 18px 48px rgba(0, 0, 0, 0.5);
+  --shadow-sticky: 0 -10px 28px rgba(0, 0, 0, 0.38);
   --color-surface-hover: #1d2029;
   --color-backdrop: rgba(5, 6, 10, 0.62);
   --color-chrome: rgba(14, 16, 22, 0.95);
@@ -149,6 +150,7 @@ html[data-theme="light"] {
   --shadow-soft: 0 1px 0 var(--color-hairline);
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
   --shadow-pop: 0 18px 48px rgba(15, 23, 42, 0.16);
+  --shadow-sticky: 0 -10px 28px rgba(15, 23, 42, 0.12);
   --color-surface-hover: #eef2f8;
   --color-backdrop: rgba(15, 23, 42, 0.42);
   --color-chrome: rgba(255, 255, 255, 0.95);

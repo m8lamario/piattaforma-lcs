@@ -238,11 +238,9 @@
   display: flex;
   justify-content: space-around;
   gap: var(--space-1);
-  min-height: var(--tabbar-height);
-  padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
-  background: var(--color-chrome);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  min-height: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
+  background: var(--color-surface);
   border-top: 1px solid var(--color-hairline);
 }
 
@@ -402,11 +400,11 @@
 
 @media (max-width: 959px) {
   .shell:has(.tabbar) {
-    --sticky-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+    --sticky-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px));
   }
 
   .shell:has(.tabbar) .content {
-    padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-6));
+    padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--space-6));
   }
 }
 
