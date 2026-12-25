@@ -328,3 +328,9 @@ Ogni task: obiettivo, requisiti, dipendenze, acceptance criteria, test. I task M
 - **Requisiti:** stato derivato; mappatura G*→M*; `APPROVED` non decade; banner e cron idempotente; revisione su `/area/consensi` a finestra chiusa; link genitore/C1 chiusi; gate media ereditati; nuovo double opt-in M4 verso l’email del giocatore.
 - **Acceptance:** quattro stati visibili in admin/export; `fullSurname` non diventa true prima della conferma; M7–M11 revocati notificano i media; audit `MAJORITY_CONSENT_REVIEW`.
 - **Test:** `age.test.ts` (Rome, 29/02); `majority.test.ts`; `boxes.test.ts` / `verify.test.ts` gate C1/REVOKED/G5; job 401; e2e `majority-consents.spec.ts`.
+
+### Issue #74 — Pagamento cumulativo Stripe del referente
+
+- **Obiettivo:** il referente paga in un’unica sessione le quote residue di giocatori e staff selezionati (PLAYER/BOTH).
+- **Acceptance:** `TeamPaymentBatch` + figlie; un solo OPEN; metadata Stripe solo `batchId`; nessuna HTTP Stripe sotto lock; mutazioni riservate al referente; BOTH con quota squadra copre la rosa; rimborso selettivo; CSV colonne Pagante/Canale senza fatturazione del referente sulle figlie.
+- **Test:** `team-batch.test.ts`, `team-batch.db.test.ts`, `e2e/team-bulk-payments.spec.ts`.

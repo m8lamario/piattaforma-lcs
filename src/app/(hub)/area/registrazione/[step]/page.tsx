@@ -311,6 +311,8 @@ export default async function WizardStepPage({ params }: Props) {
           amountLabel={presented.status === "ready" ? formatEuro(presented.cents) : null}
           missing={presented.status === "missing"}
           currency={workspace.registration.currency}
+          coveredByRep={workspace.evidence.payment.coveredByTeamBatch}
+          batchOpen={workspace.evidence.payment.batchOpen}
         />
       );
       break;

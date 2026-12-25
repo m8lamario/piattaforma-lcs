@@ -29,6 +29,8 @@ const row = (overrides: Partial<PaymentRegisterRow> = {}): PaymentRegisterRow =>
   status: "Riuscito",
   transactionId: "pi_1",
   method: "Stripe",
+  payer: "Giocatore",
+  channel: "Stripe",
   ...overrides,
 });
 
@@ -49,7 +51,25 @@ describe("registro pagamenti", () => {
     expect(columns[9]).toBe("Via Roma 1");
     expect(csv).toContain("Codice fiscale");
     expect(csv).toContain("Metodo");
+    expect(csv).toContain("Pagante");
+    expect(csv).toContain("Canale");
     expect(csv).toContain("Stripe");
+    const batchCsv = paymentsToCsv([
+      row({
+        method: "Stripe",
+        payer: "Referente",
+        channel: "Stripe referente",
+        billingName: "",
+        billingLine: "",
+        billingPostalCode: "",
+        billingCity: "",
+        billingProvince: "",
+        billingCountry: "",
+      }),
+    ]);
+    expect(batchCsv).toContain("Referente");
+    expect(batchCsv).toContain("Stripe referente");
+    expect(batchCsv).not.toContain("Ada Rossi;RSSDAA");
     expect(paymentRoleLabel({ category: "PLAYER", teamFee: false })).toBe("Giocatore");
     expect(paymentRoleLabel({ category: "STAFF", teamFee: false })).toBe("Staff tecnico");
     expect(paymentRoleLabel({ category: null, teamFee: true })).toBe("Quota squadra");

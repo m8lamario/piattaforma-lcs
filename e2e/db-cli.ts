@@ -203,6 +203,60 @@ async function main() {
       process.stdout.write("ok");
       return;
     }
+    if (command === "seed-team-batch-people") {
+      const { hashPassword } = await import("../src/features/auth/domain/password");
+      const user = await prisma.user.findUnique({ where: { email: value }, select: { id: true } });
+      if (!user) throw new Error("Utente rappresentante assente");
+      const team = await prisma.team.findFirst({
+        where: { name: "E2E Squadra", representativeUserId: user.id },
+        include: { edition: true },
+      });
+      if (!team) throw new Error("Squadra E2E assente");
+      const teamId = team.id;
+      const editionId = team.editionId;
+      const passwordHash = await hashPassword("CiaoCiao");
+      const stamp = randomBytes(3).toString("hex");
+      async function person(label: string, extra?: { birthDate?: Date }) {
+        const email = `e2e.batch.${label}.${stamp}@example.test`;
+        const created = await prisma.user.create({
+          data: {
+            email,
+            emailVerified: new Date(),
+            passwordHash,
+            playerProfile: {
+              create: {
+                firstName: label,
+                lastName: "Batch",
+                birthDate: extra?.birthDate ?? new Date("1990-01-15T00:00:00.000Z"),
+                registrations: {
+                  create: {
+                    teamId,
+                    editionId,
+                    category: "PLAYER",
+                    status: "ACCOUNT_CREATED",
+                  },
+                },
+              },
+            },
+          },
+        });
+        return created.email;
+      }
+      const playerA = await person("Ada");
+      const playerB = await person("Bruno");
+      const minor = await person("Clara", { birthDate: new Date("2009-06-01T00:00:00.000Z") });
+      process.stdout.write(`${playerA}|${playerB}|${minor}`);
+      return;
+    }
+    if (command === "registration-status") {
+      const row = await prisma.registration.findFirst({
+        where: { playerProfile: { user: { email: value } } },
+        orderBy: { createdAt: "desc" },
+        select: { status: true },
+      });
+      process.stdout.write(row?.status ?? "missing");
+      return;
+    }
     if (command === "replace-guardian-token") {
       const row = await prisma.guardianLinkToken.findFirst({
         where: {

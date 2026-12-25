@@ -56,6 +56,7 @@ export type PersonPaymentRecord = {
   billingState: string | null;
   billingCountry: string | null;
   bankTransferReference: string | null;
+  batchId?: string | null;
 };
 
 export type TeamPaymentRecord = {
@@ -197,7 +198,7 @@ function fromPersonPayment(source: RegistrationPaymentSource, payment: PersonPay
   const cents = decimalToCents(payment.amount) ?? 0;
   return {
     ...baseRow(source, payment.updatedAt),
-    ...billingFrom(payment),
+    ...(payment.batchId ? emptyBilling() : billingFrom(payment)),
     payment_id: payment.id,
     amount: decimalAmount(cents),
     paid_at: payment.paidAt && statusLabel !== "In attesa" ? calendarDateInRome(payment.paidAt) : null,

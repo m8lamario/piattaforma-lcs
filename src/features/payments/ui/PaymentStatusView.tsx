@@ -5,16 +5,17 @@ import fields from "@/shared/ui/form.module.css";
 type Props = {
   status: string;
   teamPayment?: boolean;
+  coveredByRep?: boolean;
   nextHref?: string;
   nextLabel?: string;
 };
 
-export function PaymentStatusView({ status, teamPayment, nextHref, nextLabel }: Props) {
+export function PaymentStatusView({ status, teamPayment, coveredByRep, nextHref, nextLabel }: Props) {
   if (status === "SUCCEEDED") {
     return (
       <div className={fields.form}>
         <p className={`${fields.banner} ${fields.bannerOk}`} role="status">
-          {it.paymentCovered}
+          {coveredByRep ? it.paymentCoveredByRep : it.paymentCovered}
         </p>
         {nextHref ? <ButtonLink href={nextHref}>{nextLabel ?? it.ctaContinue}</ButtonLink> : null}
       </div>

@@ -72,8 +72,20 @@ export async function claimCheckoutPayment(input: {
   const where = input.registrationId
     ? { registrationId: input.registrationId }
     : { teamId: input.teamId, registrationId: null };
+  const individualWhere = { ...where, batchId: null };
 
   return prisma.$transaction(async (tx) => {
+    let teamId = input.teamId;
+    if (!teamId && input.registrationId) {
+      const registration = await tx.registration.findUnique({
+        where: { id: input.registrationId },
+        select: { teamId: true },
+      });
+      teamId = registration?.teamId;
+    }
+    if (teamId) {
+      await tx.$queryRaw`SELECT id FROM "Team" WHERE id = ${teamId} FOR UPDATE`;
+    }
     const violation = await readPaymentScope(tx, input);
     if (violation) {
       return { ok: false as const, reason: "scope" as const, payment: null };
@@ -84,8 +96,22 @@ export async function claimCheckoutPayment(input: {
     if (succeeded) {
       return { ok: false as const, reason: "covered" as const, payment: succeeded };
     }
+    if (input.registrationId) {
+      const batchPending = await tx.payment.findFirst({
+        where: {
+          registrationId: input.registrationId,
+          status: "PENDING",
+          batchId: { not: null },
+          batch: { status: "OPEN" },
+        },
+        select: { id: true },
+      });
+      if (batchPending) {
+        return { ok: false as const, reason: "batch_open" as const, payment: null };
+      }
+    }
     const pending = await tx.payment.findFirst({
-      where: { ...where, status: "PENDING" },
+      where: { ...individualWhere, status: "PENDING" },
       orderBy: { createdAt: "desc" },
     });
     if (pending) {
@@ -93,11 +119,11 @@ export async function claimCheckoutPayment(input: {
         return { ok: true as const, reused: true, payment: pending };
       }
       await tx.payment.updateMany({
-        where: { ...where, status: "PENDING" },
+        where: { ...individualWhere, status: "PENDING" },
         data: { amount: new Prisma.Decimal(centsToDecimalString(input.amountCents)) },
       });
       const latest = await tx.payment.findFirst({
-        where: { ...where, status: "PENDING" },
+        where: { ...individualWhere, status: "PENDING" },
         orderBy: { createdAt: "desc" },
       });
       if (latest) {
@@ -134,6 +160,7 @@ export async function getPaymentById(id: string) {
       payerUserId: true,
       registrationId: true,
       teamId: true,
+      batchId: true,
       status: true,
       providerPaymentId: true,
       registration: {
@@ -152,6 +179,17 @@ export async function rememberStripeCustomer(userId: string, stripeCustomerId: s
     where: { id: userId, stripeCustomerId: null },
     data: { stripeCustomerId },
   });
+}
+
+function shouldAdoptProviderPaymentId(
+  current: { providerPaymentId: string | null; providerSessionId: string | null } | null,
+  incoming: string,
+) {
+  if (!current || !incoming || current.providerPaymentId === incoming) return false;
+  return (
+    current.providerPaymentId == null ||
+    (current.providerSessionId != null && current.providerPaymentId === current.providerSessionId)
+  );
 }
 
 export async function applyProviderResult(input: {
@@ -183,8 +221,14 @@ export async function applyProviderResult(input: {
 
     const patch = billingFill(current, input.billing);
     if (decision === "idempotent") {
-      if (Object.keys(patch).length > 0) {
-        await tx.payment.update({ where: { id: input.paymentId }, data: patch });
+      const data = {
+        ...patch,
+        ...(shouldAdoptProviderPaymentId(current, input.providerPaymentId)
+          ? { providerPaymentId: input.providerPaymentId }
+          : {}),
+      };
+      if (Object.keys(data).length > 0) {
+        await tx.payment.update({ where: { id: input.paymentId }, data });
       }
       return { ok: true as const, idempotent: true };
     }
@@ -206,7 +250,12 @@ export async function applyProviderResult(input: {
     if (updated.count === 0) {
       const latest = await tx.payment.findUnique({ where: { id: input.paymentId } });
       if (latest?.status === input.status) {
-        const latePatch = billingFill(latest, input.billing);
+        const latePatch = {
+          ...billingFill(latest, input.billing),
+          ...(shouldAdoptProviderPaymentId(latest, input.providerPaymentId)
+            ? { providerPaymentId: input.providerPaymentId }
+            : {}),
+        };
         if (Object.keys(latePatch).length > 0) {
           await tx.payment.update({ where: { id: input.paymentId }, data: latePatch });
         }

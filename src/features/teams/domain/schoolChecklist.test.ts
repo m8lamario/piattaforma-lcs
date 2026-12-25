@@ -313,6 +313,18 @@ describe("matrice prossimo passo referente", () => {
       next: { id: "teamPayment" as const, href: "/squadra" },
     },
     {
+      name: "quote giocatori in PLAYER: apre i pagamenti della squadra",
+      input: {
+        coachMissing: false,
+        staffPresent: true,
+        canJoinStaff: false,
+        paymentMode: "PLAYER" as const,
+        players: [player({ paymentCovered: false })],
+        ownRegistrationDue: false,
+      },
+      next: { id: "playerPayment" as const, href: "/squadra/pagamenti" },
+    },
+    {
       name: "ruolo già scelto: iscrizione personale prima dei buchi della rosa",
       input: {
         coachMissing: false,

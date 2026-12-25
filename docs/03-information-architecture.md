@@ -43,7 +43,8 @@ Un utente può avere più ruoli (es. rappresentante che è anche giocatore). La 
 /conferma-genitore/[token]
 /conferma-marketing/[token]
 
-/squadra                       rosa (filtro `?stato=`), pagamento TEAM/BOTH
+/squadra                       rosa (filtro `?stato=`), pagamento TEAM/BOTH, card quote residue PLAYER/BOTH
+/squadra/pagamenti             pagamento cumulativo Stripe del referente (PLAYER/BOTH)
 /squadra/conferma              conferma rosa (rappresentante, `team:update_roster`)
 /squadra/inviti                link stabile di iscrizione
 /squadra/scuola                dati scuola, referente, squadre/competizioni

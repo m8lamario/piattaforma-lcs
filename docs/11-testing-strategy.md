@@ -16,6 +16,7 @@ M7: rate limit e CSP di base.
 M8–M10: authorize nuove action; window edizione; roster PII; reset/withdraw IDOR.
 M11: webhook firma; adapter stub default in test.
 M12: Playwright CI (`npm run test:e2e`) su postgres di servizio + seed.
+Issue #74: unit su eleggibilità batch; `team-batch.db.test.ts` (vincoli, lock, webhook, rimborso selettivo, finestra chiusa, minore, BOTH, admin); Playwright `e2e/team-bulk-payments.spec.ts` con `PAYMENT_DRIVER=stub`.
 
 ## 2. Casi obbligatori (prodotto)
 

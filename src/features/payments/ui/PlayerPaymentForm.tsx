@@ -15,9 +15,20 @@ type Props = {
   amountLabel: string | null;
   missing: boolean;
   currency: string;
+  coveredByRep?: boolean;
+  batchOpen?: boolean;
 };
 
-export function PlayerPaymentForm({ covered, waived, teamOnly, amountLabel, missing, currency }: Props) {
+export function PlayerPaymentForm({
+  covered,
+  waived,
+  teamOnly,
+  amountLabel,
+  missing,
+  currency,
+  coveredByRep,
+  batchOpen,
+}: Props) {
   const [state, action, pending] = useActionState(async () => startPlayerCheckoutAction(), undefined);
 
   if (waived) {
@@ -37,10 +48,22 @@ export function PlayerPaymentForm({ covered, waived, teamOnly, amountLabel, miss
     return (
       <div className={fields.form}>
         <p className={`${fields.banner} ${fields.bannerOk}`} role="status">
-          {it.paymentCovered}
+          {coveredByRep ? it.paymentCoveredByRep : it.paymentCovered}
         </p>
         <div className={`${fields.actions} ${fields.sticky}`}>
           <ButtonLink href="/area/registrazione">{it.ctaContinue}</ButtonLink>
+        </div>
+      </div>
+    );
+  }
+  if (batchOpen) {
+    return (
+      <div className={fields.form}>
+        <p className={`${fields.banner} ${fields.bannerInfo}`} role="status">
+          {it.paymentBatchOpenPlayer}
+        </p>
+        <div className={`${fields.actions} ${fields.sticky}`}>
+          <ButtonLink href="/area">{it.backToArea}</ButtonLink>
         </div>
       </div>
     );

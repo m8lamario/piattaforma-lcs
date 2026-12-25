@@ -1,8 +1,10 @@
 import { prisma } from "@/shared/lib/prisma";
 import {
   exportIdentity,
+  paymentChannelLabel,
   paymentDateLabel,
   paymentMethodLabel,
+  paymentPayerLabel,
   paymentRoleLabel,
   paymentStatusLabel,
   paymentsToCsv,
@@ -30,6 +32,8 @@ export async function buildPaymentRegisterCsv() {
       billingCountry: true,
       registrationId: true,
       teamId: true,
+      batchId: true,
+      bankTransferId: true,
       payer: { select: { email: true } },
       registration: {
         select: {
@@ -51,19 +55,20 @@ export async function buildPaymentRegisterCsv() {
       billingEmail: payment.billingEmail,
     });
     const teamFee = Boolean(payment.teamId && !payment.registrationId);
+    const fromBatch = Boolean(payment.batchId);
     return {
       ...identity,
-      billingName: payment.billingName?.trim() ?? "",
+      billingName: fromBatch ? "" : payment.billingName?.trim() ?? "",
       fiscalCode: profile?.fiscalCode?.trim() ?? "",
       residenceLine: "",
       residencePostalCode: "",
       residenceCity: "",
       residenceProvince: "",
-      billingLine: [payment.billingLine1, payment.billingLine2].filter(Boolean).join(", "),
-      billingPostalCode: payment.billingPostalCode?.trim() ?? "",
-      billingCity: payment.billingCity?.trim() ?? "",
-      billingProvince: payment.billingState?.trim() ?? "",
-      billingCountry: payment.billingCountry?.trim() ?? "",
+      billingLine: fromBatch ? "" : [payment.billingLine1, payment.billingLine2].filter(Boolean).join(", "),
+      billingPostalCode: fromBatch ? "" : payment.billingPostalCode?.trim() ?? "",
+      billingCity: fromBatch ? "" : payment.billingCity?.trim() ?? "",
+      billingProvince: fromBatch ? "" : payment.billingState?.trim() ?? "",
+      billingCountry: fromBatch ? "" : payment.billingCountry?.trim() ?? "",
       amount: payment.amount.toFixed(2),
       currency: payment.currency,
       paidOn: paymentDateLabel(payment.paidAt),
@@ -74,6 +79,12 @@ export async function buildPaymentRegisterCsv() {
       status: paymentStatusLabel(payment.status),
       transactionId: payment.providerPaymentId?.trim() || payment.bankTransfer?.reference?.trim() || "",
       method: paymentMethodLabel(payment.provider),
+      payer: paymentPayerLabel({
+        batchId: payment.batchId,
+        bankTransferId: payment.bankTransferId,
+        teamFee,
+      }),
+      channel: paymentChannelLabel({ provider: payment.provider, batchId: payment.batchId }),
     };
   });
 

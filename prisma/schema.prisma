@@ -81,6 +81,15 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum TeamPaymentBatchStatus {
+  OPEN
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
 enum DocumentStatus {
   UPLOADED
   PROCESSING
@@ -276,6 +285,7 @@ model User {
   payments               Payment[]           @relation("PaymentPayer")
   recordedPayments       Payment[]           @relation("PaymentRecordedBy")
   recordedBankTransfers  TeamBankTransfer[]  @relation("BankTransferRecorder")
+  paidTeamPaymentBatches TeamPaymentBatch[]  @relation("TeamPaymentBatchPayer")
   representativeTeams    Team[]              @relation("TeamRepresentativeUser")
   rosterLockedTeams      Team[]              @relation("TeamRosterConfirmedBy")
   rosterConfirmations    RosterConfirmation[] @relation("RosterConfirmationConfirmedBy")
@@ -533,6 +543,7 @@ model Edition {
   requirements EditionRequirement[]
   payments     Payment[]
   bankTransfers TeamBankTransfer[]
+  paymentBatches TeamPaymentBatch[]
   schoolAccessRequests SchoolRegistrationRequest[]
   leagueSupervisors    LeagueSupervisor[]
   aiActions            AiAction[]
@@ -614,6 +625,7 @@ model Team {
   registrations        Registration[]
   payments             Payment[]
   bankTransfers        TeamBankTransfer[]
+  paymentBatches       TeamPaymentBatch[]
   userRoles            UserRole[]
   registrationRequests SchoolRegistrationRequest[]
   rosterConfirmations  RosterConfirmation[]
@@ -1088,6 +1100,7 @@ model Payment {
   billingCountry    String?
   bankTransferId    String?
   recordedByUserId  String?
+  batchId           String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
@@ -1097,6 +1110,7 @@ model Payment {
   payer        User?         @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: SetNull)
   recordedBy   User?         @relation("PaymentRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
   bankTransfer TeamBankTransfer? @relation(fields: [bankTransferId], references: [id], onDelete: Restrict)
+  batch        TeamPaymentBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   @@index([editionId, status])
   @@index([registrationId])
@@ -1105,6 +1119,7 @@ model Payment {
   @@index([bankTransferId])
   @@index([recordedByUserId])
   @@index([payerUserId])
+  @@index([batchId])
 }
 
 // Bonifico di squadra confermato dal Super Admin. Non è una sessione Stripe.
@@ -1133,6 +1148,48 @@ model TeamBankTransfer {
   @@unique([teamId, reference])
   @@index([editionId])
   @@index([recordedByUserId])
+}
+
+// Pagamento cumulativo Stripe del referente. Non è un Payment padre:
+// un Payment con registrationId nullo coprirebbe l'intera rosa.
+// Ogni persona selezionata ha una riga Payment figlia (registrationId + teamId + batchId).
+model TeamPaymentBatch {
+  id                String                 @id @default(cuid())
+  editionId         String
+  teamId            String
+  payerUserId       String?
+  amount            Decimal                @db.Decimal(10, 2)
+  currency          String                 @default("EUR")
+  status            TeamPaymentBatchStatus @default(OPEN)
+  provider          String
+  providerSessionId String?                @unique
+  providerPaymentId String?
+  checkoutUrl       String?
+  expiresAt         DateTime
+  paidAt            DateTime?
+  cancelledAt       DateTime?
+  refundedAt        DateTime?
+  failureCode       String?
+  billingName       String?
+  billingEmail      String?
+  billingLine1      String?
+  billingLine2      String?
+  billingPostalCode String?
+  billingCity       String?
+  billingState      String?
+  billingCountry    String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  edition  Edition   @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  team     Team      @relation(fields: [teamId, editionId], references: [id, editionId], onDelete: Restrict, onUpdate: Restrict)
+  payer    User?     @relation("TeamPaymentBatchPayer", fields: [payerUserId], references: [id], onDelete: SetNull)
+  payments Payment[]
+
+  @@index([editionId, status])
+  @@index([teamId, status])
+  @@index([payerUserId])
+  @@index([provider, providerPaymentId])
 }
 
 model Notification {
