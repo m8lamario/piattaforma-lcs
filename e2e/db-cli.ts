@@ -215,36 +215,174 @@ async function main() {
       const teamId = team.id;
       const editionId = team.editionId;
       const passwordHash = await hashPassword("CiaoCiao");
-      const stamp = randomBytes(3).toString("hex");
-      async function person(label: string, extra?: { birthDate?: Date }) {
-        const email = `e2e.batch.${label}.${stamp}@example.test`;
-        const created = await prisma.user.create({
+      const people = [
+        {
+          email: "e2e.batch.ada@example.test",
+          firstName: "Ada",
+          birthDate: new Date("1990-01-15T00:00:00.000Z"),
+          fiscalCode: "E2EBATCHADA01",
+          phone: "3330000001",
+        },
+        {
+          email: "e2e.batch.bruno@example.test",
+          firstName: "Bruno",
+          birthDate: new Date("1990-01-15T00:00:00.000Z"),
+          fiscalCode: "E2EBATCHBRUNO01",
+          phone: "3330000002",
+        },
+        {
+          email: "e2e.batch.clara@example.test",
+          firstName: "Clara",
+          birthDate: new Date("2009-06-01T00:00:00.000Z"),
+          fiscalCode: "E2EBATCHCLARA01",
+          phone: "3330000003",
+        },
+      ] as const;
+      const canonicalEmails = people.map((row) => row.email);
+
+      await prisma.playerProfile.updateMany({
+        where: {
+          user: {
+            AND: [{ email: { startsWith: "e2e.batch." } }, { email: { notIn: [...canonicalEmails] } }],
+          },
+        },
+        data: { lastName: "BatchAltro" },
+      });
+      await prisma.registration.updateMany({
+        where: {
+          teamId,
+          status: { notIn: ["WITHDRAWN", "REMOVED"] },
+          playerProfile: {
+            user: {
+              AND: [{ email: { startsWith: "e2e.batch." } }, { email: { notIn: [...canonicalEmails] } }],
+            },
+          },
+        },
+        data: { status: "WITHDRAWN" },
+      });
+
+      const openBatches = await prisma.teamPaymentBatch.findMany({
+        where: { teamId, status: "OPEN" },
+        select: { id: true },
+      });
+      if (openBatches.length > 0) {
+        const openIds = openBatches.map((row) => row.id);
+        await prisma.teamPaymentBatch.updateMany({
+          where: { id: { in: openIds } },
           data: {
-            email,
-            emailVerified: new Date(),
-            passwordHash,
-            playerProfile: {
-              create: {
-                firstName: label,
-                lastName: "Batch",
-                birthDate: extra?.birthDate ?? new Date("1990-01-15T00:00:00.000Z"),
-                registrations: {
-                  create: {
-                    teamId,
-                    editionId,
-                    category: "PLAYER",
-                    status: "ACCOUNT_CREATED",
+            status: "CANCELLED",
+            checkoutUrl: null,
+            cancelledAt: new Date(),
+            failureCode: "E2E_RESET",
+          },
+        });
+        await prisma.payment.updateMany({
+          where: { batchId: { in: openIds }, status: "PENDING" },
+          data: { status: "FAILED", paidAt: null, failureCode: "E2E_RESET" },
+        });
+      }
+
+      async function upsertPerson(spec: (typeof people)[number]) {
+        const existing = await prisma.user.findUnique({
+          where: { email: spec.email },
+          select: {
+            id: true,
+            playerProfile: { select: { id: true } },
+            teamMemberships: { where: { teamId }, select: { id: true } },
+          },
+        });
+        const profileData = {
+          firstName: spec.firstName,
+          lastName: "Batch",
+          birthDate: spec.birthDate,
+          fiscalCode: spec.fiscalCode,
+          phone: spec.phone,
+          shirtSize: "M",
+        };
+        let profileId: string;
+        if (!existing) {
+          const created = await prisma.user.create({
+            data: {
+              email: spec.email,
+              name: `${spec.firstName} Batch`,
+              emailVerified: new Date(),
+              passwordHash,
+              playerProfile: {
+                create: {
+                  ...profileData,
+                  registrations: {
+                    create: {
+                      teamId,
+                      editionId,
+                      category: "PLAYER",
+                      status: "IN_PROGRESS",
+                    },
                   },
                 },
               },
+              teamMemberships: { create: { teamId, role: "PLAYER" } },
             },
-          },
+            select: { playerProfile: { select: { id: true } } },
+          });
+          profileId = created.playerProfile?.id ?? "";
+        } else {
+          await prisma.user.update({
+            where: { id: existing.id },
+            data: {
+              name: `${spec.firstName} Batch`,
+              emailVerified: new Date(),
+              passwordHash,
+              lifecycleStatus: "ACTIVE",
+            },
+          });
+          if (existing.playerProfile) {
+            profileId = existing.playerProfile.id;
+            await prisma.playerProfile.update({
+              where: { id: profileId },
+              data: profileData,
+            });
+          } else {
+            const profile = await prisma.playerProfile.create({
+              data: { userId: existing.id, ...profileData },
+            });
+            profileId = profile.id;
+          }
+          if (existing.teamMemberships.length === 0) {
+            await prisma.teamMembership.create({ data: { teamId, userId: existing.id, role: "PLAYER" } });
+          }
+        }
+        if (!profileId) throw new Error(`Profilo assente per ${spec.email}`);
+        const registration = await prisma.registration.findUnique({
+          where: { playerProfileId_editionId: { playerProfileId: profileId, editionId } },
+          select: { id: true },
         });
-        return created.email;
+        const registrationId = registration
+          ? (
+              await prisma.registration.update({
+                where: { id: registration.id },
+                data: { teamId, category: "PLAYER", status: "IN_PROGRESS" },
+                select: { id: true },
+              })
+            ).id
+          : (
+              await prisma.registration.create({
+                data: {
+                  playerProfileId: profileId,
+                  teamId,
+                  editionId,
+                  category: "PLAYER",
+                  status: "IN_PROGRESS",
+                },
+                select: { id: true },
+              })
+            ).id;
+        await prisma.payment.deleteMany({ where: { registrationId } });
+        return spec.email;
       }
-      const playerA = await person("Ada");
-      const playerB = await person("Bruno");
-      const minor = await person("Clara", { birthDate: new Date("2009-06-01T00:00:00.000Z") });
+
+      const playerA = await upsertPerson(people[0]);
+      const playerB = await upsertPerson(people[1]);
+      const minor = await upsertPerson(people[2]);
       process.stdout.write(`${playerA}|${playerB}|${minor}`);
       return;
     }

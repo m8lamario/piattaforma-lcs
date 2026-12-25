@@ -50,7 +50,8 @@ export async function seedGuardianChoices(email: string) {
   run("seed-guardian-choices", email);
 }
 
-export function seedTeamBatchPeople() {
+export async function seedTeamBatchPeople() {
+  await ensureE2eTeam();
   const raw = run("seed-team-batch-people", "rep@gmail.com");
   const [playerA, playerB, minor] = raw.split("|");
   return { playerA: playerA ?? "", playerB: playerB ?? "", minor: minor ?? "" };

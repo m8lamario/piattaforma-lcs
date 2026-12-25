@@ -162,6 +162,7 @@ export function TeamBatchCheckout({ teamId, people, currency, canMutate, filter 
                   type="checkbox"
                   checked={checked}
                   disabled={!person.payable || !canMutate}
+                  aria-label={person.name}
                   onChange={() => toggle(person.registrationId, person.payable)}
                 />
                 <Avatar name={person.name} />
