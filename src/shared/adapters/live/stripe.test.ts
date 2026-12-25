@@ -49,6 +49,7 @@ describe("stripe webhook", () => {
       provider: "stripe",
       type: "checkout.session.completed",
       providerPaymentId: "pi_1",
+      providerSessionId: "cs_1",
       status: "SUCCEEDED",
       paymentId: "pay_1",
       billing: null,
@@ -123,5 +124,68 @@ describe("stripe webhook", () => {
       data: { object: { id: "ch_2", refunded: false, payment_intent: "pi_3", metadata: {} } },
     } as unknown as Stripe.Event;
     expect(mapStripeEvent(partial).status).toBe("PENDING");
+  });
+
+  it("legge batchId da sessione, payment_intent e charge e mappa expired", () => {
+    const session = {
+      id: "evt_batch",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: "cs_batch",
+          payment_intent: "pi_batch",
+          payment_status: "paid",
+          amount_total: 8500,
+          currency: "eur",
+          metadata: { batchId: "batch_1" },
+          client_reference_id: "batch_1",
+        },
+      },
+    } as unknown as Stripe.Event;
+    expect(mapStripeEvent(session)).toMatchObject({
+      status: "SUCCEEDED",
+      batchId: "batch_1",
+      amountCents: 8500,
+      currency: "EUR",
+      providerSessionId: "cs_batch",
+      providerPaymentId: "pi_batch",
+    });
+    expect(mapStripeEvent(session).paymentId).toBeUndefined();
+
+    const expired = {
+      id: "evt_exp",
+      type: "checkout.session.expired",
+      data: {
+        object: {
+          id: "cs_exp",
+          payment_intent: "pi_exp",
+          payment_status: "unpaid",
+          metadata: { batchId: "batch_2" },
+        },
+      },
+    } as unknown as Stripe.Event;
+    expect(mapStripeEvent(expired).status).toBe("EXPIRED");
+    expect(mapStripeEvent(expired).batchId).toBe("batch_2");
+
+    const failed = {
+      id: "evt_pi",
+      type: "payment_intent.payment_failed",
+      data: { object: { id: "pi_fail", metadata: { batchId: "batch_3" }, amount: 1200, currency: "eur" } },
+    } as unknown as Stripe.Event;
+    expect(mapStripeEvent(failed)).toMatchObject({
+      status: "FAILED",
+      batchId: "batch_3",
+      amountCents: 1200,
+      currency: "EUR",
+    });
+
+    const refund = {
+      id: "evt_ch",
+      type: "charge.refunded",
+      data: {
+        object: { id: "ch_b", refunded: true, payment_intent: "pi_b", metadata: { batchId: "batch_4" } },
+      },
+    } as unknown as Stripe.Event;
+    expect(mapStripeEvent(refund)).toMatchObject({ status: "REFUNDED", batchId: "batch_4" });
   });
 });

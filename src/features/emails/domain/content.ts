@@ -181,6 +181,16 @@ const SPECS: Record<EmailTemplateKey, (ctx: SpecContext) => EmailVisualSpec> = {
     ctaUrl: url(vars, "areaUrl"),
     tone: "success",
   }),
+  TEAM_PAYMENT_BATCH_SUCCEEDED: ({ vars, subject }) => ({
+    heading: vars.title || subject,
+    preheader: it.emailTeamBatchSucceededPreheader,
+    intro: t(it.emailTeamBatchSucceededIntro, vars),
+    details: [detail(it.emailLabelTeam, vars.nome_squadra || vars.teamName)].filter(Boolean) as EmailVisualSpec["details"],
+    boxBody: vars.summary,
+    ctaLabel: it.emailCtaOpenTeamPayments,
+    ctaUrl: url(vars, "areaUrl"),
+    tone: "success",
+  }),
   REGISTRATION_WITHDRAWN: ({ vars, subject }) => ({
     heading: vars.title || subject,
     preheader: it.emailWithdrawnPreheader,

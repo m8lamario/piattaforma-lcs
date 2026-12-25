@@ -318,6 +318,19 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     403,
     "wait",
   ),
+  PAYMENT_TEAM_BATCH_OPEN: def(
+    "PAYMENTS",
+    "Esiste già un TeamPaymentBatch OPEN per la squadra, o la registrazione è in quel batch.",
+    409,
+    "retry",
+    { severity: "info", retrySafe: true },
+  ),
+  PAYMENT_TEAM_BATCH_UNAVAILABLE: def(
+    "PAYMENTS",
+    "paymentMode TEAM: il checkout cumulativo del referente non è disponibile.",
+    400,
+    "none",
+  ),
 
   TEAM_NOT_FOUND: def("TEAMS", "Team id inesistente dopo authz.", 404, "none"),
   TEAM_PLAYER_ALREADY_ON_TEAM: def("TEAMS", "inviteCreateBlocker already_on_team.", 409, "none", { severity: "info" }),

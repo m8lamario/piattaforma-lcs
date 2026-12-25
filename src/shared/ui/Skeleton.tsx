@@ -266,6 +266,18 @@ export function LegalArticleSkeleton() {
   );
 }
 
+export function TeamPaymentsSkeleton() {
+  return (
+    <DelayedSkeleton>
+      <Region label={it.skeletonTeamPaymentsLabel} className={styles.team}>
+        <HeaderBones />
+        <PanelBones rows={5} avatar />
+        <PanelBones rows={2} />
+      </Region>
+    </DelayedSkeleton>
+  );
+}
+
 export function PaymentResultSkeleton() {
   return (
     <DelayedSkeleton>

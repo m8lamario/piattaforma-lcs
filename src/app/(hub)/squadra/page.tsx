@@ -4,8 +4,12 @@ import { getTeamForActor } from "@/features/teams/data/invites";
 import { requireRepresentativeTeamId } from "@/features/teams/actions";
 import { authorize } from "@/shared/authz/authorize";
 import { TEAM_COOKIE } from "@/shared/config/app";
+import { lazyExpireOpenTeamPaymentBatch, loadTeamBatchCheckout } from "@/features/payments/data/team-batch";
+import { actorIsTeamRepresentative, teamBatchAvailable } from "@/features/payments/domain/team-batch";
 import { formatEuro, resolveTeamFee } from "@/features/payments/domain/fees";
+import { TeamBatchPaymentCard } from "@/features/payments/ui/TeamBatchPaymentCard";
 import { TeamPaymentForm } from "@/features/payments/ui/TeamPaymentForm";
+import { loadActiveAdminView } from "@/shared/lib/readOnlyGuard";
 import { listTeamRoster, listTeamsByIds } from "@/features/teams/data/roster";
 import {
   filterRoster,
@@ -44,10 +48,11 @@ export default async function TeamPage({ searchParams }: Props) {
   const query = await searchParams;
   const filter = parseRosterFilter(query.stato);
 
-  const [team, roster, teams] = await Promise.all([
+  const [team, roster, teams, viewing] = await Promise.all([
     getTeamForActor(teamId),
     listTeamRoster(teamId),
     listTeamsByIds(teamIds),
+    loadActiveAdminView(),
   ]);
   if (!team) redirect("/area");
   if (
@@ -84,6 +89,15 @@ export default async function TeamPage({ searchParams }: Props) {
   const windowOpen = isRegistrationWindowOpen(editionWindow);
   const own = roster.find((row) => row.userId === actor.userId);
   const canJoinStaff = !(own && staffOccupiesSlot(own.registrationStatus)) && windowOpen;
+  const showBatch = teamBatchAvailable(team.edition.paymentMode);
+  if (showBatch) await lazyExpireOpenTeamPaymentBatch(team.id);
+  const batchData = showBatch ? await loadTeamBatchCheckout(team.id) : null;
+  const canMutateBatch =
+    !viewing &&
+    actorIsTeamRepresentative(actor, {
+      id: team.id,
+      representativeUserId: team.representativeUserId,
+    });
 
   return (
     <main className={styles.main}>
@@ -178,6 +192,19 @@ export default async function TeamPage({ searchParams }: Props) {
                 amountLabel={teamFee.status === "ready" ? formatEuro(teamFee.cents) : null}
                 missing={teamFee.status === "missing"}
                 currency={team.edition.currency}
+              />
+            </Panel>
+          ) : null}
+          {batchData ? (
+            <Panel className={styles.sideCard}>
+              <TeamBatchPaymentCard
+                covered={batchData.summary.covered}
+                due={batchData.summary.dueCount}
+                residualCents={batchData.summary.residualCents}
+                currency={team.edition.currency}
+                windowOpen={windowOpen}
+                openBatch={Boolean(batchData.openBatch)}
+                canMutate={canMutateBatch}
               />
             </Panel>
           ) : null}

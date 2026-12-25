@@ -40,6 +40,7 @@ export default async function AdminPaymentsPage() {
                 </strong>
                 <span className={styles.meta}>
                   {paymentMethodLabel(payment.provider)}
+                  {payment.batchId ? ` · ${it.adminPaymentChannelRep}` : ""}
                   {payment.bankTransfer?.reference ? ` · ${payment.bankTransfer.reference}` : ""}
                   {payment.paidAt ? ` · ${paymentDateLabel(payment.paidAt)}` : ""}
                   {" · "}

@@ -5,6 +5,7 @@ import {
   shouldExpireOpenCheckout,
   teamCheckoutBlocker,
   webhookApplyDecision,
+  webhookBatchApplyDecision,
 } from "./integrity";
 
 describe("checkout blockers", () => {
@@ -127,6 +128,29 @@ describe("duplicate webhook", () => {
         incomingStatus: "SUCCEEDED",
         otherSucceededWithSameProviderId: false,
       }),
+    ).toBe("conflict");
+  });
+});
+
+describe("webhook batch", () => {
+  it("applica SUCCEEDED da OPEN e da una chiusura precedente", () => {
+    expect(
+      webhookBatchApplyDecision({ current: { id: "b1", status: "OPEN" }, incomingStatus: "SUCCEEDED" }),
+    ).toBe("apply");
+    expect(
+      webhookBatchApplyDecision({ current: { id: "b1", status: "EXPIRED" }, incomingStatus: "SUCCEEDED" }),
+    ).toBe("apply");
+  });
+
+  it("è idempotente sullo stesso stato e rimborsa solo da SUCCEEDED", () => {
+    expect(
+      webhookBatchApplyDecision({ current: { id: "b1", status: "SUCCEEDED" }, incomingStatus: "SUCCEEDED" }),
+    ).toBe("idempotent");
+    expect(
+      webhookBatchApplyDecision({ current: { id: "b1", status: "SUCCEEDED" }, incomingStatus: "REFUNDED" }),
+    ).toBe("apply");
+    expect(
+      webhookBatchApplyDecision({ current: { id: "b1", status: "FAILED" }, incomingStatus: "REFUNDED" }),
     ).toBe("conflict");
   });
 });

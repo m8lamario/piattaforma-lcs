@@ -19,3 +19,7 @@ Doppio click / tab chiuso a metà: si **riusa** il Payment `PENDING` (nuovo chec
 | PAYMENT_BANK_NOTHING_DUE | PAYMENTS | Nessuna quota scoperta | Bonifico su squadra già saldata | Non c’è nulla da saldare | Nessuno | bonifico squadra |
 | PAYMENT_BANK_DUPLICATE | PAYMENTS | Riferimento già usato sulla squadra | Secondo invio dello stesso CRO | Riferimento già registrato | Correggi | bonifico squadra |
 | PAYMENT_BANK_INSUFFICIENT | PAYMENTS | Residuo insufficiente | Quote selezionate oltre l'importo ricevuto | Il residuo non copre le quote | Riduci la selezione | associazione bonifico |
+| PAYMENT_TEAM_BATCH_OPEN | PAYMENTS | Batch OPEN già presente, o persona in quel batch | Un solo OPEN per squadra | C’è già un pagamento del referente in corso | Attendi o annulla | start/cancel batch, player checkout |
+| PAYMENT_TEAM_BATCH_UNAVAILABLE | PAYMENTS | Edizione in modalità TEAM | Batch solo PLAYER/BOTH | In questa edizione si paga la quota squadra | Nessuno | start batch |
+
+`PAYMENT_WEBHOOK_CONFLICT` vale anche se importo o valuta del webhook non coincidono con `TeamPaymentBatch.amount` / `currency`. Un rimborso totale (`charge.refunded === true`) porta il batch a `REFUNDED` e propaga `REFUNDED` solo alle figlie attualmente `SUCCEEDED`.

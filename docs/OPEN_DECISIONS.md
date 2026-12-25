@@ -4,6 +4,33 @@ Ogni voce: problema, opzioni, decisione necessaria, conseguenze, impatto sullo s
 
 ---
 
+## OD-051 Pagamento cumulativo del referente (Issue #74)
+
+- **Problema:** in PLAYER/BOTH il referente deve saldare più quote in un’unica sessione Stripe, senza copiare fatturazione o dati del genitore sulle schede dei giocatori.
+- **Workaround:** `TeamPaymentBatch` + `Payment` figlie (`registrationId` + `teamId` + `batchId`). Un solo batch `OPEN` per squadra. Snapshot della quota al lock. Nessuna lista di `registrationId` nei metadata Stripe: solo `batchId` su sessione, PaymentIntent e `client_reference_id`.
+- **Aperto:** se in futuro si vogliono due batch OPEN disgiunti in parallelo. Scelta attuale: uno solo.
+
+## OD-052 Pagamento del referente senza autorizzazione genitore
+
+- **Problema:** il checkout individuale del minore richiede `GuardianAuthorization AUTHORIZED`. Il referente può voler saldare comunque la quota.
+- **Workaround:** il batch non richiede il genitore. `projectRegistrationStatus` resta invariato: `APPROVED` continua a saltare `MEDICAL_CERT` come oggi; restano vincolanti autorizzazione genitore (minori) e consensi. Non si inventano testi legali su chi paga per il minore (OD-001).
+- **Decisione necessaria:** conferma legale della base del pagamento per conto del minore.
+
+## OD-053 Batch a finestra di iscrizione chiusa
+
+- **Problema:** il checkout giocatore e il checkout quota squadra sono bloccati a finestra chiusa.
+- **Workaround:** il batch paga solo quote già dovute, anche a finestra chiusa. Non si iscrivono persone nuove da questa pagina.
+
+## OD-054 BOTH e quota squadra già pagata
+
+- **Problema:** in BOTH un `Payment` `SUCCEEDED` con `registrationId` nullo copre già la rosa (`teamSucceeded`).
+- **Workaround:** card e `/squadra/pagamenti` mostrano 0 da pagare; l’avvio del batch è rifiutato.
+
+## OD-055 Completamento stub delle figlie batch
+
+- **Problema:** `completeStubPayment` autorizza `payment:create_team` se `teamId` è valorizzato, e le figlie ce l’hanno.
+- **Workaround:** se `payment.batchId != null` il completamento isolato è rifiutato. Si passa da `completeStubTeamPaymentBatch`.
+
 ## OD-050 Base giuridica della visualizzazione amministrativa
 
 - **Contesto:** il Super Admin può aprire l’interfaccia di un account in sola lettura (`user:view_as`), con audit e senza usare le credenziali. Il testo in `content/legal/` è una bozza.

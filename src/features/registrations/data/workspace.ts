@@ -140,7 +140,7 @@ const playerWorkspaceSelect = {
   },
   payments: {
     orderBy: { createdAt: "desc" as const },
-    select: { status: true, amount: true },
+    select: { status: true, amount: true, batchId: true, batch: { select: { status: true } } },
   },
   consentRecords: {
     orderBy: { acceptedAt: "desc" as const },
@@ -316,6 +316,10 @@ function toPlayerWorkspace(row: PlayerWorkspaceRow | null, partnersPublished: bo
       mode: edition.paymentMode,
       playerSucceeded: payments.some((payment) => payment.status === "SUCCEEDED"),
       teamSucceeded: Boolean(teamPayment),
+      coveredByTeamBatch: payments.some((payment) => payment.status === "SUCCEEDED" && Boolean(payment.batchId)),
+      batchOpen: payments.some(
+        (payment) => payment.status === "PENDING" && payment.batch?.status === "OPEN",
+      ),
       waived:
         resolveParticipantFee({
           category: registration.category,

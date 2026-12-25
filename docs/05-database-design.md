@@ -234,6 +234,15 @@ Mai un flag denormalizzato `privacyAccepted` sul User come unica prova.
 - quota squadra: `teamId` valorizzato, `registrationId` nullo. FK `(teamId, editionId)` → `Team (id, editionId)`.
 - check `registrationId IS NOT NULL OR teamId IS NOT NULL`.
 - se entrambi sono valorizzati, il trigger `payment_scope_guard` esige che la registrazione appartenga a quella squadra e a quella edizione.
+- `batchId` opzionale → `TeamPaymentBatch`. Check: se valorizzato servono `registrationId` e `teamId`. Unique parziale: un solo `PENDING` con `batchId` per `registrationId`. L’indice `Payment_one_succeeded_registration` resta invariato.
+
+**TeamPaymentBatch** — sessione cumulativa Stripe del referente, non un Payment padre (`registrationId` nullo resterebbe la quota squadra).
+
+- `editionId` + `teamId` con FK composta verso `Team(id, editionId)`
+- `payerUserId` SET NULL, `amount` > 0, `currency`, `status` OPEN|SUCCEEDED|FAILED|EXPIRED|CANCELLED|REFUNDED
+- `providerSessionId` unique, `providerPaymentId`, `checkoutUrl`, `expiresAt` (~30 minuti)
+- snapshot fatturazione del referente solo sul batch, mai copiato sulle figlie in `/area` o nel CSV
+- unique parziale: un solo `OPEN` per `teamId`
 
 **TeamBankTransfer** — bonifico confermato dal Super Admin, senza sessione Stripe.
 

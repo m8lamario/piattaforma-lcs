@@ -49,3 +49,14 @@ export async function setBirthDate(email: string, isoDate: string) {
 export async function seedGuardianChoices(email: string) {
   run("seed-guardian-choices", email);
 }
+
+export async function seedTeamBatchPeople() {
+  await ensureE2eTeam();
+  const raw = run("seed-team-batch-people", "rep@gmail.com");
+  const [playerA, playerB, minor] = raw.split("|");
+  return { playerA: playerA ?? "", playerB: playerB ?? "", minor: minor ?? "" };
+}
+
+export function registrationStatus(email: string) {
+  return run("registration-status", email);
+}

@@ -155,6 +155,7 @@ Il flag **pubblicabile** è calcolato: per i maggiorenni vale l’uso «canali d
 
 ## 8. Minori
 
+- Il referente, sul pagamento cumulativo, vede nome, ruolo e importo. Non vede CF, fatturazione, recapiti, dati del genitore. La fatturazione Stripe del referente sta solo su `TeamPaymentBatch`; le figlie e il CSV (`Pagante` / `Canale`) non la copiano sulla riga del giocatore. I testi su chi paga per il minore restano OD-001.
 - Dati tutore = dati personali del tutore (sezione in `minor-privacy.md` e in `privacy-policy.md`).
 - Account del minore; tutore = contatto collegato, senza login (constitution §2.9).
 - Passo tutore: solo anagrafica di contatto. G1 e gli atti successivi stanno sul link `/autorizzazione-genitore/[token]`.

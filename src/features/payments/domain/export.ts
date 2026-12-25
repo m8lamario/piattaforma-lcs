@@ -20,6 +20,8 @@ export type PaymentRegisterRow = {
   status: string;
   transactionId: string;
   method: string;
+  payer: string;
+  channel: string;
 };
 
 export const PAYMENT_REGISTER_HEADERS = [
@@ -44,6 +46,8 @@ export const PAYMENT_REGISTER_HEADERS = [
   "Stato pagamento",
   "ID transazione",
   "Metodo",
+  "Pagante",
+  "Canale",
 ] as const;
 
 export function paymentMethodLabel(provider: string) {
@@ -51,6 +55,23 @@ export function paymentMethodLabel(provider: string) {
   if (provider === "stripe") return "Stripe";
   if (provider === "stub") return "Simulazione";
   return provider;
+}
+
+export function paymentPayerLabel(input: {
+  batchId?: string | null;
+  bankTransferId?: string | null;
+  teamFee: boolean;
+}) {
+  if (input.batchId) return "Referente";
+  if (input.bankTransferId) return "Bonifico";
+  if (input.teamFee) return "Quota squadra";
+  return "Giocatore";
+}
+
+export function paymentChannelLabel(input: { provider: string; batchId?: string | null }) {
+  if (input.batchId && input.provider === "stripe") return "Stripe referente";
+  if (input.batchId && input.provider === "stub") return "Simulazione referente";
+  return paymentMethodLabel(input.provider);
 }
 
 export function paymentRoleLabel(input: { category: "PLAYER" | "STAFF" | null; teamFee: boolean }) {
@@ -125,6 +146,8 @@ export function paymentsToCsv(rows: PaymentRegisterRow[]) {
         row.status,
         row.transactionId,
         row.method,
+        row.payer,
+        row.channel,
       ]
         .map(csvCell)
         .join(";"),

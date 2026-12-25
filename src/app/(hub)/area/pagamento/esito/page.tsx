@@ -65,7 +65,13 @@ export default async function PaymentResultPage({ searchParams }: Props) {
   return (
     <main>
       <PageHeader title={it.stepPagamento} />
-      <PaymentStatusView status={payment.status} teamPayment={teamPayment} nextHref={nextHref} nextLabel={nextLabel} />
+      <PaymentStatusView
+        status={payment.status}
+        teamPayment={teamPayment}
+        coveredByRep={Boolean(payment.batchId)}
+        nextHref={nextHref}
+        nextLabel={nextLabel}
+      />
     </main>
   );
 }

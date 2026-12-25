@@ -57,6 +57,8 @@ Vedi [06-roles-and-permissions.md](06-roles-and-permissions.md). Sempre server-s
 - Nessun campo carta nel DOM nostro (Stripe Checkout hosted).
 - Non loggare payload webhook grezzi.
 - Pagina `/area/pagamento/esito` non marca SUCCEEDED se il driver non è stub.
+- Checkout cumulativo: metadata Stripe solo `batchId` (sessione, PaymentIntent, `client_reference_id`). Mai elenchi di `registrationId`. Nessuna chiamata HTTP a Stripe dentro `BEGIN … FOR UPDATE … COMMIT`. `expireStaleCheckoutSessions` e `claimCheckoutPayment` ignorano le righe `PENDING` con `batchId`.
+- Completamento stub: una figlia con `batchId` non si marca SUCCEEDED da sola.
 
 ## 9. Logging
 

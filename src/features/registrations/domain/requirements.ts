@@ -48,6 +48,8 @@ export type PaymentEvidence = {
   playerSucceeded: boolean;
   teamSucceeded: boolean;
   waived?: boolean;
+  coveredByTeamBatch?: boolean;
+  batchOpen?: boolean;
 };
 
 export type { ParticipantCategory };

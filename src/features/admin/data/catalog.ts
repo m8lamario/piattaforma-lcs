@@ -251,6 +251,7 @@ export async function listPaymentsAdmin() {
       createdAt: true,
       paidAt: true,
       bankTransfer: { select: { reference: true } },
+      batchId: true,
       team: { select: { name: true } },
       edition: { select: { name: true, competition: { select: { name: true } } } },
       registration: {

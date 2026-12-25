@@ -52,6 +52,7 @@ Il giocatore entra **solo con il link della propria squadra**, indica la propria
 - Scegliere in dashboard se restare **solo referente**, oppure aggiungere **un solo** ruolo tra giocatore e staff tecnico, sullo stesso account. Non può essere giocatore e staff insieme finché l’iscrizione è attiva; per cambiare deve ritirarla o farla rimuovere.
 - Se è anche giocatore, completare la propria iscrizione e i consensi da una sezione distinta (dati, certificato, taglia, pagamento previsto). Se è anche staff tecnico, completa liberatorie e quota senza certificato e conta nel limite di 5. Altrimenti quelle voci non stanno nel menu.
 - Vedere lo staff tecnico (massimo 5, referente compreso se partecipa) con stato iscrizione, consensi e pagamento, mai un certificato e mai la taglia maglia.
+- In PLAYER e BOTH, pagare in un’unica sessione Stripe le quote residue di giocatori e staff selezionati (`/squadra/pagamenti`). Non vede CF, fatturazione, recapiti o dati del genitore delle altre persone.
 - Designare un allenatore tra lo staff della propria squadra. Senza allenatore idoneo la squadra è incompleta.
 - Non vedere codice fiscale, telefono, email completa dei compagni oltre quanto strettamente necessario al roster (vedi ruoli).
 

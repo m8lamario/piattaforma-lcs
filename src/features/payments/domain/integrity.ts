@@ -44,6 +44,10 @@ export function shouldExpireOpenCheckout(input: {
 
 export type PaymentStatus = "PENDING" | "SUCCEEDED" | "FAILED" | "REFUNDED";
 
+export type TeamPaymentBatchStatus = "OPEN" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "CANCELLED" | "REFUNDED";
+
+export type TeamBatchWebhookStatus = "SUCCEEDED" | "FAILED" | "REFUNDED" | "EXPIRED";
+
 export type WebhookApplyDecision = "apply" | "idempotent" | "duplicate" | "conflict" | "not_found";
 
 export function webhookApplyDecision(input: {
@@ -56,5 +60,27 @@ export function webhookApplyDecision(input: {
   if (input.current.status === input.incomingStatus) return "idempotent";
   if (input.current.status === "SUCCEEDED" && input.incomingStatus === "REFUNDED") return "apply";
   if (input.current.status === "PENDING" || input.current.status === "FAILED") return "apply";
+  return "conflict";
+}
+
+export function webhookBatchApplyDecision(input: {
+  current: { id: string; status: TeamPaymentBatchStatus } | null;
+  incomingStatus: TeamBatchWebhookStatus;
+}): WebhookApplyDecision {
+  if (!input.current) return "not_found";
+  if (input.current.status === input.incomingStatus) return "idempotent";
+  if (input.current.status === "SUCCEEDED" && input.incomingStatus === "REFUNDED") return "apply";
+  if (input.incomingStatus === "SUCCEEDED") {
+    if (
+      input.current.status === "OPEN" ||
+      input.current.status === "FAILED" ||
+      input.current.status === "EXPIRED" ||
+      input.current.status === "CANCELLED"
+    ) {
+      return "apply";
+    }
+    return "conflict";
+  }
+  if (input.current.status === "OPEN") return "apply";
   return "conflict";
 }

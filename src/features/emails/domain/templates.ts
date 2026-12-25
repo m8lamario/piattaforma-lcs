@@ -98,6 +98,11 @@ export function defaultEmailTemplates(): Record<EmailTemplateKey, EmailTemplateS
       subject: it.emailPaymentSucceededSubject,
       textBody: it.emailPaymentSucceededText,
     },
+    TEAM_PAYMENT_BATCH_SUCCEEDED: {
+      key: "TEAM_PAYMENT_BATCH_SUCCEEDED",
+      subject: it.emailTeamBatchSucceededSubject,
+      textBody: it.emailTeamBatchSucceededText,
+    },
     REGISTRATION_WITHDRAWN: {
       key: "REGISTRATION_WITHDRAWN",
       subject: it.emailWithdrawnSubject,

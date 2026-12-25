@@ -37,8 +37,10 @@ function toPersonPayment(row: {
   billingCity: string | null;
   billingState: string | null;
   billingCountry: string | null;
-  bankTransfer: { reference: string } | null;
+    bankTransfer: { reference: string } | null;
+    batchId?: string | null;
 }): PersonPaymentRecord {
+  const fromBatch = Boolean(row.batchId);
   return {
     id: row.id,
     status: row.status,
@@ -48,14 +50,15 @@ function toPersonPayment(row: {
     paidAt: row.paidAt,
     updatedAt: row.updatedAt,
     providerPaymentId: row.providerPaymentId,
-    billingName: row.billingName,
-    billingLine1: row.billingLine1,
-    billingLine2: row.billingLine2,
-    billingPostalCode: row.billingPostalCode,
-    billingCity: row.billingCity,
-    billingState: row.billingState,
-    billingCountry: row.billingCountry,
+    billingName: fromBatch ? null : row.billingName,
+    billingLine1: fromBatch ? null : row.billingLine1,
+    billingLine2: fromBatch ? null : row.billingLine2,
+    billingPostalCode: fromBatch ? null : row.billingPostalCode,
+    billingCity: fromBatch ? null : row.billingCity,
+    billingState: fromBatch ? null : row.billingState,
+    billingCountry: fromBatch ? null : row.billingCountry,
     bankTransferReference: row.bankTransfer?.reference ?? null,
+    batchId: row.batchId ?? null,
   };
 }
 
@@ -130,6 +133,7 @@ async function loadPaymentSources(editionIds: string[]): Promise<PaymentSheetRow
           billingState: true,
           billingCountry: true,
           bankTransfer: { select: { reference: true } },
+          batchId: true,
         },
       },
     },

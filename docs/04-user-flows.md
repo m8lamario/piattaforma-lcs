@@ -224,17 +224,23 @@ I link genitore e C1 si chiudono lo stesso giorno. `APPROVED` resta `APPROVED`. 
 flowchart TD
   mode[Edition.paymentMode]
   mode -->|PLAYER| playerPay[Checkout giocatore]
-  mode -->|TEAM| teamPay[Checkout rappresentante]
+  mode -->|PLAYER| batchPay[Checkout cumulativo referente]
+  mode -->|TEAM| teamPay[Checkout quota squadra]
   mode -->|BOTH| either[Uno dei due copre]
+  mode -->|BOTH| batchPay
   playerPay --> webhook[Webhook provider]
   teamPay --> webhook
+  batchPay --> webhook
   either --> webhook
   webhook --> status[Payment status]
   status -->|SUCCEEDED squadra| covered[Giocatori roster coperti]
   status -->|SUCCEEDED giocatore| self[Solo quella registration]
+  status -->|SUCCEEDED batch| kids[Figlie con registrationId]
 ```
 
-Nessun dato carta nel nostro DB. Con `PAYMENT_DRIVER=stripe` il webhook firmato è la fonte di verità; la pagina esito non marca SUCCEEDED. Con `stub` resta la conferma interna sul return URL. Idempotenza su `providerPaymentId`.
+In PLAYER e BOTH il referente apre `/squadra/pagamenti`, seleziona giocatori e staff scoperti, paga in un’unica sessione Stripe (`TeamPaymentBatch` + figlie). Un solo batch `OPEN` per squadra. A finestra chiusa si saldano solo quote già dovute. Il minore senza genitore può essere coperto; `APPROVED` resta vincolato a genitore e consensi. Org/Super Admin vedono la pagina in sola lettura se `team:read` lo consente.
+
+Nessun dato carta nel nostro DB. Con `PAYMENT_DRIVER=stripe` il webhook firmato è la fonte di verità; la pagina esito non marca SUCCEEDED. Con `stub` resta la conferma interna sul return URL. Idempotenza su `providerPaymentId`. Metadata Stripe del batch: solo `batchId` (sessione, PaymentIntent, `client_reference_id`).
 
 Quota staff a `0`: lo staff non apre il checkout, la checklist pagamento è completa e l’iscrizione può arrivare a `APPROVED` se il resto è a posto. In modalità TEAM la quota individuale resta `not_due` (si aspetta il pagamento della scuola).
 

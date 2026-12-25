@@ -1,0 +1,24 @@
+.main {
+  width: 100%;
+  max-width: var(--content-max-canvas);
+  display: grid;
+  gap: var(--space-6);
+  align-self: start;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .main {
+    gap: var(--space-4);
+  }
+
+  .headerActions > :global(a) {
+    flex: 1 1 100%;
+  }
+}

@@ -118,6 +118,8 @@ function authorize(actor: Actor, action: Action, resource: Resource): Decision
 
 Nessun bypass `if (role === SUPER_ADMIN) return true` sparso nelle pagine: il super admin è un caso dentro `authorize`.
 
+Le mutazioni del pagamento cumulativo (`start` / `cancel` / `resume` / stub complete del batch) richiedono **TEAM_REPRESENTATIVE** sulla `teamId` bersaglio (`UserRole` o `Team.representativeUserId`, dopo `followMergedTeam`) **più** `viewWriteDenial()`. `payment:create_team` da solo non basta: SUPER_ADMIN e ORG_ADMIN escono da `authorize` con `{ allow: true }` prima dello switch. Gli admin con `team:read` possono aprire `/squadra/pagamenti` in sola lettura (checkbox e CTA disabilitati).
+
 ## 6. Privilege escalation
 
 - Un player non può auto-assegnarsi TEAM_REPRESENTATIVE (solo `StaffInvite`, approvazione di `SchoolRegistrationRequest` da Org/Super Admin, o Super Admin).

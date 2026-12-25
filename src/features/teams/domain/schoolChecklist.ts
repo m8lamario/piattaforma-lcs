@@ -181,7 +181,13 @@ export function projectSchoolChecklist(input: {
     ),
     item("privacy", countStatus(privacyDue), rosterFilterHref("inProgress"), privacyDue, true),
     item("media", mediaDue > 0 ? "todo" : "complete", rosterFilterHref("publication"), mediaDue, true),
-    item("playerPayment", countStatus(paymentDue), rosterFilterHref("unpaid"), paymentDue, true),
+    item(
+      "playerPayment",
+      countStatus(paymentDue),
+      input.paymentMode === "TEAM" ? rosterFilterHref("unpaid") : "/squadra/pagamenti",
+      paymentDue,
+      true,
+    ),
   );
 
   if (active.length > 0 || input.rosterLocked) {

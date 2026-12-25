@@ -146,6 +146,11 @@ describe("template email", () => {
       },
       CONSENT_MARKETING_OPTIN: { confirmUrl: "https://hub.test/conferma-marketing/token" },
       PAYMENT_SUCCEEDED: { areaUrl: "https://hub.test/area" },
+      TEAM_PAYMENT_BATCH_SUCCEEDED: {
+        teamName: "E2E Squadra",
+        summary: "2 persone · 45,00 EUR",
+        areaUrl: "https://hub.test/squadra/pagamenti",
+      },
       REGISTRATION_WITHDRAWN: { areaUrl: "https://hub.test/area" },
       REGISTRATION_REMINDER: { link: "https://hub.test/area" },
       MEDICAL_DEADLINE: { areaUrl: "https://hub.test/area" },

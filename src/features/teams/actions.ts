@@ -667,6 +667,7 @@ export async function selectTeamAction(formData: FormData) {
   revalidatePath("/squadra/inviti");
   revalidatePath("/squadra/scuola");
   revalidatePath("/squadra/conferma");
+  revalidatePath("/squadra/pagamenti");
   revalidatePath("/area");
 }
 

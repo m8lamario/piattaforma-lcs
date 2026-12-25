@@ -58,6 +58,10 @@ export type PaymentCheckoutInput = {
   reference: string;
   successUrl: string;
   cancelUrl: string;
+  kind?: "payment" | "batch";
+  expiresAt?: Date;
+  idempotencyKey?: string;
+  lineItemName?: string;
   customer?: {
     email?: string | null;
     name?: string | null;
@@ -69,8 +73,12 @@ export type PaymentWebhookEvent = {
   provider: string;
   type: string;
   providerPaymentId: string;
-  status: "PENDING" | "SUCCEEDED" | "FAILED" | "REFUNDED";
+  status: "PENDING" | "SUCCEEDED" | "FAILED" | "REFUNDED" | "EXPIRED";
   paymentId?: string;
+  batchId?: string;
+  amountCents?: number;
+  currency?: string;
+  providerSessionId?: string;
   billing?: {
     billingName: string | null;
     billingEmail: string | null;
@@ -90,7 +98,12 @@ export type CheckoutExpireResult = {
 export interface PaymentAdapter {
   createCheckout(
     input: PaymentCheckoutInput,
-  ): Promise<{ providerRef: string; redirectUrl: string; stripeCustomerId?: string | null }>;
+  ): Promise<{
+    providerRef: string;
+    redirectUrl: string;
+    stripeCustomerId?: string | null;
+    providerPaymentId?: string | null;
+  }>;
   expireCheckout(providerRef: string): Promise<CheckoutExpireResult>;
   parseWebhook(input: {
     headers: Headers;

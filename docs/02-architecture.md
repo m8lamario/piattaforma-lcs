@@ -95,7 +95,7 @@ Interfacce in `src/shared/adapters`. Implementazioni:
 
 - `stub/` default se manca config (fail closed)
 - `local/` per blob privati in non-produzione (`STORAGE_DRIVER=local`, directory `.local-storage` fuori da `public/`)
-- `live/` Resend (`EMAIL_DRIVER=resend`), Cloudflare R2 (`STORAGE_DRIVER=r2`), Stripe Checkout (`PAYMENT_DRIVER=stripe`)
+- `live/` Resend (`EMAIL_DRIVER=resend`), Cloudflare R2 (`STORAGE_DRIVER=r2`), Stripe Checkout (`PAYMENT_DRIVER=stripe`). Il checkout cumulativo del referente usa `kind: "batch"`, metadata solo `batchId` (sessione + PaymentIntent) e `expires_at` a 30 minuti. Nessuna chiamata HTTP a Stripe dentro transazioni `FOR UPDATE`.
 
 Nessun SDK provider importato dalle feature: solo da `src/shared/adapters/live`. L’accesso applicativo ai file **non** usa `getSignedReadUrl` del provider: token HMAC e stream da `/api/documents/file` dopo `authorize` + audit, anche con R2 privato.
 
