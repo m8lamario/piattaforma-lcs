@@ -13,6 +13,12 @@
   gap: var(--space-3);
 }
 
+@media (max-width: 959px) {
+  .main {
+    padding-bottom: 5.5rem;
+  }
+}
+
 @media (max-width: 640px) {
   .main {
     gap: var(--space-4);

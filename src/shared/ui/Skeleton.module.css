@@ -132,6 +132,48 @@
   border-top: 1px solid var(--color-hairline);
 }
 
+.paymentFilters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  overflow: hidden;
+  padding: var(--space-2) var(--space-5) var(--space-1);
+}
+
+.paymentFilter {
+  width: 5.5rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+}
+
+.paymentRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: 0.55rem var(--space-5);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.paymentCheck {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.paymentAvatar {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.paymentEnd {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
 .avatar {
   width: 2.25rem;
   height: 2.25rem;
@@ -349,7 +391,12 @@
     padding: var(--space-4) var(--space-4) 0;
   }
 
-  .cardRow {
+  .cardRow,
+  .paymentRow {
+    padding-inline: var(--space-4);
+  }
+
+  .paymentFilters {
     padding-inline: var(--space-4);
   }
 

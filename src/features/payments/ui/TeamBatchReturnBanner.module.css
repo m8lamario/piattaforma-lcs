@@ -1,0 +1,4 @@
+.banner {
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
+}
