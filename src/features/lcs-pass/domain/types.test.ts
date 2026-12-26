@@ -8,6 +8,7 @@ describe("esiti HTTP LCS Pass", () => {
     expect(isBareNotFound(404, { error: { code: "PASS_NOT_FOUND" } })).toBe(false);
     expect(errorCodeFromBody({ error: { code: "WALLET_NOT_CONFIGURED" } })).toBe("WALLET_NOT_CONFIGURED");
     expect(isAppliedFalse({ applied: false, erased: false })).toBe(true);
+    expect(isAppliedFalse({ applied: true, erased: false })).toBe(false);
     expect(isAppliedFalse({ applied: true, passId: "p1" })).toBe(false);
   });
 

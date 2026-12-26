@@ -63,5 +63,6 @@ describe("persist condizionato a leaseOwner e sourceVersion", () => {
       clearPayload: true,
     });
     expect(updateMany.mock.calls[0]?.[0].data.queuedPayload).toBe(Prisma.DbNull);
+    expect(updateMany.mock.calls[0]?.[0].data.blockedReason).toBeNull();
   });
 });

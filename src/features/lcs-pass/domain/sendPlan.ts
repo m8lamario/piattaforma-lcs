@@ -33,13 +33,36 @@ function nFor(target: PassSyncTargetState, op: SendOp) {
   return target.lastStatusN;
 }
 
+/**
+ * AUTH ferma tutto (credenziali globali; sblocco da admin).
+ * PASS_TOMBSTONED ferma tutto tranne ERASED (LCS Pass accetta erase su pass già tombstonato).
+ * PRIVACY e altri: solo sync con dati personali (ACTIVE). Status-only e erase non portano nome/squadra/scuola.
+ */
+export function blockStopsSend(blockedReason: string | null, desiredStatus: PassDesiredStatus): boolean {
+  if (!blockedReason) return false;
+  if (blockedReason === "AUTH") return true;
+  if (blockedReason === "PASS_TOMBSTONED") return desiredStatus !== "ERASED";
+  return desiredStatus === "ACTIVE" || desiredStatus === "NONE";
+}
+
+/**
+ * Clausola SQL: `blockStopsSend` è false. Deve restare allineata a blockStopsSend
+ * (lease.ts la interpola così com'è).
+ */
+export const BLOCK_ALLOWS_SEND_SQL = `(
+  "blockedReason" IS NULL
+  OR ("blockedReason" = 'PASS_TOMBSTONED' AND "desiredStatus" = 'ERASED')
+  OR (
+    "blockedReason" IS DISTINCT FROM 'AUTH'
+    AND "blockedReason" IS DISTINCT FROM 'PASS_TOMBSTONED'
+    AND "desiredStatus" IN ('SUSPENDED', 'REVOKED', 'EXPIRED', 'ERASED')
+  )
+)`;
+
 export function needsSend(target: PassSyncTargetState) {
   if (target.pendingDesiredStatus) return false;
-  if (target.blockedReason === "PASS_TOMBSTONED" || target.blockedReason === "AUTH") return false;
+  if (blockStopsSend(target.blockedReason, target.desiredStatus)) return false;
   if (target.desiredStatus === "NONE") return false;
-  if (target.desiredStatus === "ACTIVE" && target.blockedReason === "PRIVACY" && !target.firstAttemptAt) {
-    return false;
-  }
   if (
     target.lastSentVersion === target.sourceVersion &&
     target.lastSentStatus === target.desiredStatus &&
@@ -54,7 +77,6 @@ export function buildSendPlan(target: PassSyncTargetState): SendPlan | null {
   if (!needsSend(target)) return null;
   const version = target.sourceVersion;
   if (target.desiredStatus === "ACTIVE") {
-    if (target.blockedReason === "PRIVACY") return null;
     return {
       saveFirstAttemptBefore: target.firstAttemptAt == null,
       steps: [

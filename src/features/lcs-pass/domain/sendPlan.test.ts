@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { applyHttpOutcome, buildSendPlan, idempotencyKey, syncRequestBody } from "./sendPlan";
-import type { PassSyncTargetState, QueuedSyncPayload } from "./types";
+import {
+  applyHttpOutcome,
+  blockStopsSend,
+  buildSendPlan,
+  idempotencyKey,
+  needsSend,
+  statusRequestBody,
+  syncRequestBody,
+} from "./sendPlan";
+import type { PassDesiredStatus, PassSyncTargetState, QueuedSyncPayload } from "./types";
 
 const payload: QueuedSyncPayload = {
   displayName: "Marco R.",
@@ -116,6 +124,64 @@ describe("piano di invio", () => {
     );
   });
 
+  it("blockStopsSend: AUTH sempre; tombstone tranne ERASED; PRIVACY solo ACTIVE", () => {
+    const reasons = [null, "AUTH", "PASS_TOMBSTONED", "PRIVACY", "UNKNOWN"] as const;
+    const statuses: PassDesiredStatus[] = ["ACTIVE", "SUSPENDED", "REVOKED", "EXPIRED", "NONE", "ERASED"];
+    for (const reason of reasons) {
+      for (const status of statuses) {
+        const stops = blockStopsSend(reason, status);
+        if (!reason) expect(stops).toBe(false);
+        else if (reason === "AUTH") expect(stops).toBe(true);
+        else if (reason === "PASS_TOMBSTONED") expect(stops).toBe(status !== "ERASED");
+        else expect(stops).toBe(status === "ACTIVE" || status === "NONE");
+      }
+    }
+  });
+
+  it("ERASED + PASS_TOMBSTONED: erase; ACTIVE + PRIVACY: niente; REVOKED + PRIVACY: solo status", () => {
+    expect(
+      buildSendPlan(target({ desiredStatus: "ERASED", firstAttemptAt: new Date(), blockedReason: "PASS_TOMBSTONED" }))
+        ?.steps,
+    ).toEqual([{ op: "erase", idempotencyKey: idempotencyKey("t1", "erase", 3, 0) }]);
+    expect(buildSendPlan(target({ desiredStatus: "ACTIVE", firstAttemptAt: new Date(), blockedReason: "PRIVACY" }))).toBeNull();
+    expect(needsSend(target({ desiredStatus: "ACTIVE", firstAttemptAt: new Date(), blockedReason: "PRIVACY" }))).toBe(
+      false,
+    );
+    const revoked = buildSendPlan(
+      target({
+        desiredStatus: "REVOKED",
+        firstAttemptAt: new Date(),
+        blockedReason: "PRIVACY",
+        lastSentStatus: "ACTIVE",
+        lastSentPassId: "p1",
+        lastSentVersion: 2,
+      }),
+    );
+    expect(revoked?.steps).toEqual([{ op: "status", status: "REVOKED", idempotencyKey: idempotencyKey("t1", "status", 3, 0) }]);
+    expect(statusRequestBody(target(), "REVOKED")).toEqual({
+      externalUserId: "u1",
+      editionId: "e1",
+      category: "PLAYER",
+      status: "REVOKED",
+      sourceVersion: 3,
+    });
+    expect(
+      buildSendPlan(target({ desiredStatus: "ERASED", firstAttemptAt: new Date(), blockedReason: "AUTH" })),
+    ).toBeNull();
+    expect(
+      buildSendPlan(
+        target({
+          desiredStatus: "ACTIVE",
+          pendingDesiredStatus: "SUSPENDED",
+          blockedReason: "PRIVACY",
+          firstAttemptAt: new Date(),
+          lastSentStatus: "ACTIVE",
+          lastSentPassId: "p1",
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it("erase: POST erase, 404 tipizzato ok, 404 nudo da ritentare", () => {
     const plan = buildSendPlan(target({ desiredStatus: "ERASED", firstAttemptAt: new Date() }));
     expect(plan?.steps[0]?.op).toBe("erase");
@@ -165,6 +231,15 @@ describe("piano di invio", () => {
         attemptCount: 0,
       }),
     ).toMatchObject({ action: "stale_version" });
+    expect(
+      applyHttpOutcome({
+        op: "erase",
+        desiredStatus: "ERASED",
+        outcome: { kind: "success", status: 200, body: { applied: true, erased: false } },
+        now: new Date(),
+        attemptCount: 0,
+      }),
+    ).toMatchObject({ action: "complete" });
   });
 
   it("400 PRIVACY_REJECTED blocca; altri 400 ricalcolano; 409 versione è stale", () => {

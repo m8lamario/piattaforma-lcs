@@ -132,6 +132,29 @@ describe("tabella stato → azione LCS Pass", () => {
     expect(attempted.blockedReason).toBe("PRIVACY");
     expect(attempted.freezeDisplayName).toBe(true);
   });
+
+  it("nome non mascherabile: revoca e sospensione senza blocco PRIVACY", () => {
+    const revoked = computeDesiredStatus(
+      base({
+        displayNameMaskable: false,
+        firstAttemptAt: now,
+        storedStatus: "WITHDRAWN",
+        projectedStatus: "WITHDRAWN",
+      }),
+    );
+    expect(revoked.desiredStatus).toBe("REVOKED");
+    expect(revoked.blockedReason).toBeNull();
+    const suspended = computeDesiredStatus(
+      base({
+        displayNameMaskable: false,
+        firstAttemptAt: now,
+        storedStatus: "PAYMENT_PENDING",
+        projectedStatus: "PAYMENT_PENDING",
+      }),
+    );
+    expect(suspended.desiredStatus).toBe("SUSPENDED");
+    expect(suspended.blockedReason).toBeNull();
+  });
 });
 
 function hold(over: Partial<HoldDemotionInput> = {}): HoldDemotionInput {

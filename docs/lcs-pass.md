@@ -30,7 +30,7 @@ Con `LCS_PASS_SYNC_ENABLED` spento la coda `PassSyncTarget` si aggiorna comunque
 - `POST /api/v1/passes/sync` con `sourceVersion` intero 32 bit ≥ 1; `applied:false` non è successo (nuova versione, backoff, `STALE_VERSION`).
 - `POST /api/v1/passes/status` e `POST /api/v1/passes/erase` (`{ applied, erased }`); 404 `PASS_NOT_FOUND` ok, 404 nudo da ritentare. Erase riuscito azzera `queuedPayload`.
 - `POST /api/v1/passes/web-link` con `revokeExisting:false` (300/min lato LCS Pass); wallet con ripiego su web se `WALLET_NOT_CONFIGURED` / `WALLET_NOT_READY`.
-- In ingresso: `GET /api/s2s/lcs-pass/pass-snapshot` e `.../eligible-members` (HMAC, snapshot + `sourceVersion` ≥ 1). HTTP: 503 `SNAPSHOT_DISABLED`, 409 `EDITION_ENDS_AT_MISSING`, 404 `SNAPSHOT_NOT_ELIGIBLE`.
+- In ingresso: `GET /api/s2s/lcs-pass/pass-snapshot` e `.../eligible-members` (HMAC, snapshot + `sourceVersion` ≥ 1). HTTP: 503 `SNAPSHOT_DISABLED`, 409 `EDITION_ENDS_AT_MISSING`, 404 `SNAPSHOT_NOT_ELIGIBLE`. Ricerca: il cursore avanza solo sulle righe esaminate (anche se filtrate), non sulla riga extra `limit+1`.
 - Limitatore locale 60/min per path sync/status/erase. Nonce e rate limit S2S fail-closed.
 
 Prova locale: `npx tsx tests/lcs-pass-fake-server.ts` (verifica HMAC). Non risincronizzare nomi anonimizzati; cancellazione account → erase.
@@ -48,8 +48,8 @@ Si applica subito, chiunque la rilevi (hook, riconciliazione, worker):
 - fine edizione (`now > endsAt`)
 - mai inviato né tentato (`firstAttemptAt` e `lastSentStatus` nulli): niente pass nuovo a chi non è idoneo
 
-Un nome non mascherabile (`playerFixes`) non retrocede: blocca con `PRIVACY`, lo stato resta `ACTIVE` se già tentato.
+Un nome non mascherabile (`playerFixes`) non emette un pass nuovo: blocca con `PRIVACY` solo l’`ACTIVE` (sync con nome/squadra/scuola). Revoca, sospensione, scadenza e erase restano status-only / erase, senza dati personali. `PASS_TOMBSTONED` ferma tutto tranne `ERASED` (LCS Pass risponde `{ applied: true, erased: false }` e pulisce i dati in conflitto). `AUTH` resta globale, sblocco da admin.
 
-Con `pendingDesiredStatus` valorizzato il worker non invia sync né status `ACTIVE` e non gira in loop; riprende quando la sospesa è applicata o annullata.
+Con `pendingDesiredStatus` valorizzato il worker non invia sync né status `ACTIVE` e non gira in loop; riprende quando la sospesa è applicata o annullata. La protezione di massa vale anche sulle righe `PRIVACY`.
 
 L’update di `PassSyncTarget` è condizionato a `sourceVersion`: un upsert con dati vecchi non sovrascrive uno stato più recente (create concorrente `P2002` ritenta dal DB).
