@@ -424,6 +424,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     severity: "critical",
     retrySafe: true,
   }),
+  LCS_PASS_RATE_LIMITED: def("SYSTEM", "LCS Pass 429 su web-link o wallet-link.", 429, "wait", {
+    severity: "warning",
+  }),
+  LCS_PASS_UNAVAILABLE: def("SYSTEM", "Link pass non emesso o URL non sicuro.", 503, "retry", { retrySafe: true }),
+  LCS_PASS_NOT_READY: def("SYSTEM", "Pass non ancora inviato o non ACTIVE.", 409, "wait", { severity: "warning" }),
 
   LIFECYCLE_REMOVE_FORBIDDEN: def("LIFECYCLE", "team:remove_player denied (altra squadra o ruolo insufficiente).", 403, "none"),
   LIFECYCLE_REMOVE_NOT_PLAYER: def("LIFECYCLE", "Membership REPRESENTATIVE non rimuovibile con remove-player.", 403, "none"),

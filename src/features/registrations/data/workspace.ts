@@ -72,7 +72,7 @@ const playerWorkspaceSelect = {
       phone: true,
       shirtSize: true,
       metadata: true,
-      user: { select: { id: true, email: true, emailVerified: true } },
+      user: { select: { id: true, email: true, emailVerified: true, lifecycleStatus: true } },
       guardians: {
         orderBy: { createdAt: "asc" as const },
         select: {
@@ -96,6 +96,7 @@ const playerWorkspaceSelect = {
       playerFeeCents: true,
       staffFeeCents: true,
       teamFeeCents: true,
+      school: { select: { name: true } },
       payments: {
         where: { registrationId: null, status: "SUCCEEDED" },
         select: { id: true },
@@ -113,6 +114,9 @@ const playerWorkspaceSelect = {
       staffFeeAmount: true,
       isActive: true,
       startsAt: true,
+      endsAt: true,
+      passSyncStartedAt: true,
+      year: true,
       registrationOpensAt: true,
       registrationClosesAt: true,
       medicalCertificateKind: true,
@@ -338,7 +342,12 @@ function toPlayerWorkspace(row: PlayerWorkspaceRow | null, partnersPublished: bo
     : projectRegistrationStatus(evidence, checklist);
 
   return {
-    user: { id: user.id, email: user.email, emailVerified: Boolean(user.emailVerified) },
+    user: {
+      id: user.id,
+      email: user.email,
+      emailVerified: Boolean(user.emailVerified),
+      lifecycleStatus: user.lifecycleStatus,
+    },
     profile: {
       id: profile.id,
       firstName: profile.firstName,
@@ -398,8 +407,12 @@ function toPlayerWorkspace(row: PlayerWorkspaceRow | null, partnersPublished: bo
       status: registration.status,
       teamId: registration.teamId,
       teamName: team.name,
+      schoolName: team.school.name,
       editionId: registration.editionId,
       editionName: edition.name,
+      editionYear: edition.year,
+      endsAt: edition.endsAt,
+      passSyncStartedAt: edition.passSyncStartedAt,
       competitionName: competition.name,
       paymentMode: edition.paymentMode,
       currency: edition.currency,
@@ -443,6 +456,32 @@ function toPlayerWorkspace(row: PlayerWorkspaceRow | null, partnersPublished: bo
 
 export type PlayerWorkspace = NonNullable<Awaited<ReturnType<typeof loadPlayerWorkspace>>>;
 
+export async function loadRegistrationWorkspace(registrationId: string) {
+  const [row, partnersPublished] = await Promise.all([
+    prisma.registration.findUnique({
+      where: { id: registrationId },
+      select: playerWorkspaceSelect,
+    }),
+    isPartnerBoxVisible(),
+  ]);
+  return toPlayerWorkspace(row, partnersPublished);
+}
+
+export async function loadRegistrationWorkspaces(ids: readonly string[]) {
+  if (ids.length === 0) return [];
+  const [rows, partnersPublished] = await Promise.all([
+    prisma.registration.findMany({
+      where: { id: { in: [...ids] } },
+      select: playerWorkspaceSelect,
+    }),
+    isPartnerBoxVisible(),
+  ]);
+  return rows.flatMap((row) => {
+    const workspace = toPlayerWorkspace(row, partnersPublished);
+    return workspace ? [workspace] : [];
+  });
+}
+
 export async function persistRegistrationStatus(
   registrationId: string,
   status: RegistrationStatus,
@@ -468,6 +507,12 @@ export async function persistRegistrationStatus(
     where: { id: registrationId },
     data: { status },
   });
+  try {
+    const { hookRegistrationPassSync } = await import("@/features/lcs-pass/data/hooks");
+    await hookRegistrationPassSync(registrationId);
+  } catch {
+    logger.error("lcs_pass.hook_failed", { registrationId });
+  }
   if (current && current.status !== "APPROVED" && status === "APPROVED") {
     try {
       await notifyRegistrationApproved(current.userId, registrationId);
@@ -596,6 +641,12 @@ export async function savePersonalProfile(
       where: { id: userId },
       data: { name: `${input.firstName} ${input.lastName}`.trim() },
     });
+    try {
+      const { hookUserPassSync } = await import("@/features/lcs-pass/data/hooks");
+      await hookUserPassSync(userId);
+    } catch {
+      logger.error("lcs_pass.hook_failed", { userId });
+    }
     return { ok: true as const, classification };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

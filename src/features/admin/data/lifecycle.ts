@@ -134,6 +134,12 @@ export async function removePlayerFromTeam(input: {
     return syncTeamBankTransferSlots(tx, decision.plan.teamId);
   });
 
+  try {
+    const { hookUserPassSync } = await import("@/features/lcs-pass/data/hooks");
+    await hookUserPassSync(decision.plan.userId);
+  } catch {
+    // il cron copre il retry
+  }
   return { ok: true, plan: decision.plan, touchedUserIds: synced.touchedUserIds };
 }
 
@@ -317,6 +323,13 @@ export async function restoreRemovedRegistration(input: {
     }
   } catch {
     logger.error("registration.restore_status_refresh_failed", { registrationId: plan.registrationId });
+  }
+
+  try {
+    const { hookRegistrationPassSync } = await import("@/features/lcs-pass/data/hooks");
+    await hookRegistrationPassSync(plan.registrationId);
+  } catch {
+    logger.error("lcs_pass.hook_failed", { registrationId: plan.registrationId });
   }
 
   return {
@@ -638,6 +651,13 @@ export async function deleteUserAccount(input: {
     }),
   );
 
+  try {
+    const { hookAccountErased } = await import("@/features/lcs-pass/data/hooks");
+    await hookAccountErased(input.userId);
+  } catch {
+    logger.error("lcs_pass.hook_failed", { userId: input.userId });
+  }
+
   return { ok: true, plan: decision.plan };
 }
 
@@ -666,6 +686,13 @@ export async function anonymizeUserAccount(input: {
   await prisma.$transaction((tx) =>
     applyAnonymizePlanInTx(tx, decision.plan, current.email, current.playerProfile?.id ?? null, input.actorUserId),
   );
+
+  try {
+    const { hookAccountErased } = await import("@/features/lcs-pass/data/hooks");
+    await hookAccountErased(input.userId);
+  } catch {
+    logger.error("lcs_pass.hook_failed", { userId: input.userId });
+  }
 
   return { ok: true, plan: decision.plan };
 }

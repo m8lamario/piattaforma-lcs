@@ -23,6 +23,12 @@ const REDACT_KEYS = new Set([
   "ocrText",
   "certificateText",
   "textLayer",
+  "displayName",
+  "firstName",
+  "lastName",
+  "webPassUrl",
+  "saveUrl",
+  "q",
 ]);
 
 function redact(fields?: LogFields): LogFields | undefined {

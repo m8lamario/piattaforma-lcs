@@ -3,7 +3,7 @@ import { TeamLinkPanel } from "@/features/teams/ui/TeamLinkPanel";
 import { TeamSwitcher } from "@/features/teams/ui/TeamSwitcher";
 import { WindowChip, WindowNotice } from "@/features/registrations/ui/WindowNotice";
 import { RepresentativeRegistration } from "@/features/teams/ui/RepresentativeRegistration";
-import type { RepresentativeOwnRegistration } from "@/features/teams/ui/representativeOwn";
+import type { RepresentativeOwnRegistration, RepresentativePassCta } from "@/features/teams/ui/representativeOwn";
 import type { EditionWindow } from "@/features/registrations/domain/window";
 import {
   countRosterPendingOtherParent,
@@ -101,6 +101,7 @@ type Props = {
   rosterLocked: boolean;
   rosterConfirmedLabel?: string | null;
   schoolChecklist: { items: SchoolChecklistItem[]; administrativeComplete: boolean; next: SchoolNextAction | null };
+  passCta?: RepresentativePassCta | null;
 };
 
 function NextStep({ items, administrativeComplete, next }: Props["schoolChecklist"]) {
@@ -176,6 +177,7 @@ export function RepresentativeDashboard({
   rosterLocked,
   rosterConfirmedLabel,
   schoolChecklist,
+  passCta = null,
 }: Props) {
   const distinctTeam = teamName.trim().toLowerCase() !== schoolName.trim().toLowerCase();
   const location = schoolCity ? `${schoolName} · ${schoolCity}` : schoolName;
@@ -244,6 +246,7 @@ export function RepresentativeDashboard({
                   category={activeCategory}
                   own={own}
                   rosterLocked={rosterLocked}
+                  passCta={passCta}
                 />
               ) : null}
             </Panel>

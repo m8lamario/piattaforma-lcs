@@ -50,6 +50,15 @@ enum ParticipantCategory {
   STAFF
 }
 
+enum PassSyncDesiredStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+  EXPIRED
+  NONE
+  ERASED
+}
+
 enum RegistrationStatus {
   INVITED
   ACCOUNT_CREATED
@@ -527,6 +536,7 @@ model Edition {
   registrationClosesAt DateTime?
   startsAt        DateTime?
   endsAt          DateTime?
+  passSyncStartedAt DateTime?
   playerFeeAmount Decimal?    @db.Decimal(10, 2)
   teamFeeAmount   Decimal?    @db.Decimal(10, 2)
   staffFeeAmount  Decimal     @default(5) @db.Decimal(10, 2)
@@ -551,6 +561,7 @@ model Edition {
   @@unique([competitionId, year, name])
   @@index([competitionId])
   @@index([isActive])
+  @@index([passSyncStartedAt])
 }
 
 model EditionRequirement {
@@ -1493,4 +1504,74 @@ model RateLimitHit {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+/// Coda S2S verso LCS Pass. Nessuna FK: sopravvive a cancellazioni iscrizione/account.
+model PassSyncTarget {
+  id                  String                @id @default(cuid())
+  externalUserId      String
+  editionId           String
+  category            ParticipantCategory
+  desiredStatus       PassSyncDesiredStatus @default(NONE)
+  fingerprint         String                @default("")
+  sourceVersion       Int                   @default(0)
+  versionedAt         DateTime              @default(now())
+  queuedPayload       Json?
+  lastSentStatus      PassSyncDesiredStatus?
+  lastSentFingerprint String?
+  lastSentVersion     Int?
+  lastSentAt          DateTime?
+  lastSentPassId      String?
+  firstAttemptAt      DateTime?
+  leaseUntil          DateTime?
+  leaseOwner          String?
+  attemptCount        Int                   @default(0)
+  nextAttemptAt       DateTime?
+  lastErrorCode       String?
+  blockedReason       String?
+  dirtyAt             DateTime?
+  lastSyncN           Int                   @default(0)
+  lastStatusN         Int                   @default(0)
+  lastEraseN          Int                   @default(0)
+  explicitEvent       Boolean               @default(false)
+  pendingDesiredStatus PassSyncDesiredStatus?
+  pendingAt           DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@unique([externalUserId, editionId, category])
+  @@index([editionId, desiredStatus])
+  @@index([nextAttemptAt])
+  @@index([dirtyAt])
+  @@index([leaseUntil])
+  @@index([blockedReason])
+  @@index([editionId])
+  @@index([pendingDesiredStatus])
+}
+
+model LcsPassInboundNonce {
+  id        String   @id @default(cuid())
+  nonce     String
+  serviceId String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([serviceId, nonce])
+  @@index([expiresAt])
+}
+
+model LcsPassSyncControl {
+  id                           String    @id @default("global")
+  massHaltAt                   DateTime?
+  massHaltCount                Int?
+  massHaltActiveCount          Int?
+  confirmedAt                  DateTime?
+  confirmedByUserId            String?
+  reconcileEditionId           String?
+  reconcileRegistrationCursor  String?
+  reconcileOrphanCursor        String?
+  reconcilePhase               String?
+  reconcilePendingCount        Int       @default(0)
+  pendingApplyAt               DateTime?
+  updatedAt                    DateTime  @updatedAt
 }

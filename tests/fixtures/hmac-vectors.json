@@ -1,0 +1,51 @@
+{
+  "description": "Vettori HMAC condivisi lcs-pass ↔ piattaforma-lcs. Segreto finto, mai usare in produzione. Stringa firmata: timestamp.nonce.METHOD.path?query.sha256hex(body). Body vuoto sui GET.",
+  "secret": "ci-fake-hmac-secret-shared-vector-32b",
+  "serviceId": "lcs-pass",
+  "vectors": [
+    {
+      "id": "get-snapshot",
+      "timestamp": "1700000000",
+      "nonce": "nonce-get-snapshot-001",
+      "method": "GET",
+      "pathWithQuery": "/api/s2s/lcs-pass/pass-snapshot?category=PLAYER&editionId=ed-demo-2026&externalUserId=user-demo-1",
+      "body": "",
+      "bodyHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signingString": "1700000000.nonce-get-snapshot-001.GET./api/s2s/lcs-pass/pass-snapshot?category=PLAYER&editionId=ed-demo-2026&externalUserId=user-demo-1.e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "df971955083ffdbbf311222866dc2104aa230d15dfdf009952ecf67c485a5feb"
+    },
+    {
+      "id": "get-eligible-members",
+      "timestamp": "1700000000",
+      "nonce": "nonce-get-members-001",
+      "method": "GET",
+      "pathWithQuery": "/api/s2s/lcs-pass/eligible-members?category=PLAYER&editionId=ed-demo-2026&limit=20&q=Marco",
+      "body": "",
+      "bodyHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signingString": "1700000000.nonce-get-members-001.GET./api/s2s/lcs-pass/eligible-members?category=PLAYER&editionId=ed-demo-2026&limit=20&q=Marco.e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "df3cb86296279540088d5e35c187a1604d447b448cf5a351796f3b6f58dff56a"
+    },
+    {
+      "id": "post-sync",
+      "timestamp": "1700000000",
+      "nonce": "nonce-post-sync-001",
+      "method": "POST",
+      "pathWithQuery": "/api/v1/passes/sync",
+      "body": "{\"externalUserId\":\"user-demo-1\"}",
+      "bodyHash": "661bf3c79d74ba11dafd629141ad572916552ba39365af06346a22506962e6d7",
+      "signingString": "1700000000.nonce-post-sync-001.POST./api/v1/passes/sync.661bf3c79d74ba11dafd629141ad572916552ba39365af06346a22506962e6d7",
+      "signature": "cfe0fb9de787fede6fcb1e9c7e52d3b9592847e38e2949ead9270323159a44b3"
+    },
+    {
+      "id": "post-erase",
+      "timestamp": "1700000000",
+      "nonce": "nonce-post-erase-001",
+      "method": "POST",
+      "pathWithQuery": "/api/v1/passes/erase",
+      "body": "{\"category\":\"PLAYER\",\"editionId\":\"ed-demo-2026\",\"externalUserId\":\"user-demo-1\",\"sourceVersion\":1}",
+      "bodyHash": "b0957df1aa45e67b993f90d84ee5a223a5a66fe49c379dec88a222ba7bbca0c0",
+      "signingString": "1700000000.nonce-post-erase-001.POST./api/v1/passes/erase.b0957df1aa45e67b993f90d84ee5a223a5a66fe49c379dec88a222ba7bbca0c0",
+      "signature": "2c6383512e4fa083ee05320a355d3a17585da9912e192990cd8502fc76e1fa5a"
+    }
+  ]
+}

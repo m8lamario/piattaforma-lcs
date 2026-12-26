@@ -38,6 +38,7 @@ type Props = {
     isActive: boolean;
     registrationOpensAt: string;
     registrationClosesAt: string;
+    endsAt: string;
     competitionName: string;
     requirements: Requirement[];
     registrationCount?: number;
@@ -166,6 +167,17 @@ export function EditionForm({ mode, edition, canManageFees = false }: Props) {
             defaultValue={edition?.registrationClosesAt}
           />
         </div>
+      </div>
+      <div className={fields.field}>
+        <label className={fields.label} htmlFor="endsAt">
+          {it.lcsPassEndsAt}
+        </label>
+        <input id="endsAt" name="endsAt" type="datetime-local" className={fields.input} defaultValue={edition?.endsAt} />
+        <p className={fields.help}>{it.lcsPassEndsAtHelp}</p>
+        <label className={styles.check}>
+          <input type="checkbox" name="confirmPastEndsAt" />
+          {it.lcsPassEndsAtPastConfirm}
+        </label>
       </div>
       <label className={styles.check}>
         <input type="checkbox" name="isActive" defaultChecked={edition?.isActive ?? true} />

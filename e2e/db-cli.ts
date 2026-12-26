@@ -395,6 +395,154 @@ async function main() {
       process.stdout.write(row?.status ?? "missing");
       return;
     }
+    if (command === "ensure-admin-password") {
+      const { hashPassword } = await import("../src/features/auth/domain/password");
+      const passwordHash = await hashPassword("CiaoCiao");
+      await prisma.user.update({ where: { email: value }, data: { passwordHash } });
+      process.stdout.write("ok");
+      return;
+    }
+    if (command === "prepare-lcs-pass-e2e") {
+      const { hashPassword } = await import("../src/features/auth/domain/password");
+      await prisma.user.update({
+        where: { email: "it@estudentsleague.it" },
+        data: { passwordHash: await hashPassword("CiaoCiao") },
+      });
+      const competition = await prisma.competition.upsert({
+        where: { slug: "e2e-lcs-pass" },
+        update: { name: "E2E LCS Pass Cup" },
+        create: { slug: "e2e-lcs-pass", name: "E2E LCS Pass Cup" },
+      });
+      const registrationClosesAt = new Date(Date.now() + 90 * 86_400_000);
+      const endsAt = new Date(Date.now() + 365 * 86_400_000);
+      const edition = await prisma.edition.upsert({
+        where: {
+          competitionId_year_name: {
+            competitionId: competition.id,
+            year: 2026,
+            name: "E2E LCS Pass",
+          },
+        },
+        update: {
+          isActive: true,
+          paymentMode: "PLAYER",
+          playerFeeAmount: 0,
+          staffFeeAmount: 0,
+          endsAt,
+          passSyncStartedAt: null,
+          registrationOpensAt: new Date(Date.now() - 86_400_000),
+          registrationClosesAt,
+        },
+        create: {
+          competitionId: competition.id,
+          name: "E2E LCS Pass",
+          year: 2026,
+          paymentMode: "PLAYER",
+          playerFeeAmount: 0,
+          staffFeeAmount: 0,
+          teamFeeAmount: 0,
+          isActive: true,
+          endsAt,
+          passSyncStartedAt: null,
+          registrationOpensAt: new Date(Date.now() - 86_400_000),
+          registrationClosesAt,
+        },
+      });
+      await prisma.editionRequirement.deleteMany({ where: { editionId: edition.id } });
+      await prisma.editionRequirement.createMany({
+        data: [
+          { editionId: edition.id, code: "PERSONAL_DATA", required: true, appliesTo: "ALL" },
+          { editionId: edition.id, code: "GUARDIAN_IF_MINOR", required: false, appliesTo: "MINOR" },
+          { editionId: edition.id, code: "MEDICAL_CERT", required: false, appliesTo: "ALL" },
+          { editionId: edition.id, code: "PRIVACY", required: false, appliesTo: "ALL" },
+          { editionId: edition.id, code: "MEDIA_RELEASE", required: false, appliesTo: "ALL" },
+          { editionId: edition.id, code: "PAYMENT", required: false, appliesTo: "ALL" },
+        ],
+      });
+      const school = await prisma.school.upsert({
+        where: { id: "e2e-lcs-pass-school" },
+        update: { name: "E2E LCS Pass Scuola" },
+        create: { id: "e2e-lcs-pass-school", name: "E2E LCS Pass Scuola", city: "Torino" },
+      });
+      let team = await prisma.team.findFirst({
+        where: { name: "E2E LCS Pass Squadra", editionId: edition.id },
+      });
+      if (!team) {
+        team = await prisma.team.create({
+          data: {
+            editionId: edition.id,
+            schoolId: school.id,
+            name: "E2E LCS Pass Squadra",
+            inviteCode: `T-${randomBytes(4).toString("hex").toUpperCase()}`,
+            registrationToken: randomBytes(32).toString("base64url"),
+          },
+        });
+      }
+      const playerEmail = "e2e.lcspass.elena@example.test";
+      const passwordHash = await hashPassword("CiaoCiao");
+      const player = await prisma.user.upsert({
+        where: { email: playerEmail },
+        update: {
+          passwordHash,
+          emailVerified: new Date(),
+          lifecycleStatus: "ACTIVE",
+          name: "Elena Rossi",
+        },
+        create: {
+          email: playerEmail,
+          passwordHash,
+          emailVerified: new Date(),
+          lifecycleStatus: "ACTIVE",
+          name: "Elena Rossi",
+        },
+      });
+      const profile = await prisma.playerProfile.upsert({
+        where: { userId: player.id },
+        update: {
+          firstName: "Elena",
+          lastName: "Rossi",
+          birthDate: new Date("1998-03-12T00:00:00.000Z"),
+          fiscalCode: "E2ELCSPASSELENA01",
+          phone: "3331111222",
+          shirtSize: "M",
+        },
+        create: {
+          userId: player.id,
+          firstName: "Elena",
+          lastName: "Rossi",
+          birthDate: new Date("1998-03-12T00:00:00.000Z"),
+          fiscalCode: "E2ELCSPASSELENA01",
+          phone: "3331111222",
+          shirtSize: "M",
+        },
+      });
+      const existingReg = await prisma.registration.findFirst({
+        where: { playerProfileId: profile.id, editionId: edition.id },
+      });
+      const registration = existingReg
+        ? await prisma.registration.update({
+            where: { id: existingReg.id },
+            data: { status: "APPROVED", category: "PLAYER", teamId: team.id },
+          })
+        : await prisma.registration.create({
+            data: {
+              playerProfileId: profile.id,
+              editionId: edition.id,
+              teamId: team.id,
+              category: "PLAYER",
+              status: "APPROVED",
+            },
+          });
+      await prisma.passSyncTarget.deleteMany({ where: { editionId: edition.id } });
+      process.stdout.write(
+        JSON.stringify({
+          editionId: edition.id,
+          playerEmail,
+          registrationId: registration.id,
+        }),
+      );
+      return;
+    }
     if (command === "replace-guardian-token") {
       const row = await prisma.guardianLinkToken.findFirst({
         where: {

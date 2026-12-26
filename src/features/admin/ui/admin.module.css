@@ -1,9 +1,14 @@
 .main {
   width: 100%;
   max-width: var(--content-max-canvas);
+  min-width: 0;
   display: grid;
   gap: var(--space-6);
   align-self: flex-start;
+}
+
+.main > * {
+  min-width: 0;
 }
 
 .subnav {
@@ -237,7 +242,10 @@
 }
 
 .tableWrap {
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--color-hairline);
 }
 

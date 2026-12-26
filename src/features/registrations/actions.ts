@@ -82,6 +82,12 @@ export async function withdrawRegistrationAction(
     entityType: "Registration",
     entityId: registration.id,
   });
+  try {
+    const { hookRegistrationPassSync } = await import("@/features/lcs-pass/data/hooks");
+    await hookRegistrationPassSync(registration.id);
+  } catch {
+    // il cron copre il retry
+  }
   revalidatePath("/area");
   revalidatePath("/area", "layout");
   revalidatePath("/squadra");

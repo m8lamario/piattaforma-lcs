@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/admin/registrazioni", labelKey: "navAdminRegistrations" },
   { href: "/admin/documenti", labelKey: "navAdminDocuments" },
   { href: "/admin/edizioni", labelKey: "navAdminEditions" },
+  { href: "/admin/lcs-pass", labelKey: "navAdminLcsPass" },
   { href: "/admin/supervisori", labelKey: "navAdminSupervisors" },
   { href: "/admin/squadre", labelKey: "navAdminTeams" },
   { href: "/admin/scuole", labelKey: "navAdminSchools" },

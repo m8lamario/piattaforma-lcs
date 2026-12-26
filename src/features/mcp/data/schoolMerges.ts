@@ -3,7 +3,6 @@ import { MEDIA_RELEASE_SLUG } from "@/features/consents/domain/pack";
 import { maskEmailAddress } from "@/features/auth/domain/verify";
 import { recordAiAction } from "@/features/mcp/data/actions";
 import { formatDateOnly } from "@/features/players/domain/dates";
-import { STAFF_SLOT_LIMIT } from "@/features/teams/domain/staff";
 import {
   confirmationExpiresAt,
   createAiConfirmationCode,
@@ -657,6 +656,14 @@ export async function executeSchoolMerge(input: {
     },
     trace: input.trace,
   });
+  try {
+    const { hookRegistrationsPassSync } = await import("@/features/lcs-pass/data/hooks");
+    if (idsToMove.length > 0) {
+      await hookRegistrationsPassSync(idsToMove);
+    }
+  } catch {
+    // il cron copre il retry
+  }
   return {
     ok: true as const,
     merge_id: draft.id,

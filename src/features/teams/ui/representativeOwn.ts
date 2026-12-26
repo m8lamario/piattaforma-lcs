@@ -15,6 +15,11 @@ export type RepresentativeOwnRegistration = {
   shirtSizeOnlyGap: boolean;
 };
 
+export type RepresentativePassCta = {
+  registrationId: string;
+  walletPreferred?: boolean;
+};
+
 export function toRepresentativeOwnRegistration(workspace: PlayerWorkspace): RepresentativeOwnRegistration {
   return {
     registrationId: workspace.registration.id,

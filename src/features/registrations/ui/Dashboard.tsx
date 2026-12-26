@@ -29,6 +29,7 @@ import { medicalKindLabel, type MedicalCertificateKind } from "@/features/docume
 import { ChecklistLinks } from "./ChecklistLinks";
 import { dashboardChecklistTone } from "./dashboardChecklist";
 import { REQUIREMENT_STEP, TUTORE_SECONDARY_HREF } from "./wizardCopy";
+import { PassButton } from "@/features/lcs-pass/ui/PassButton";
 import fields from "@/shared/ui/form.module.css";
 import styles from "./Dashboard.module.css";
 
@@ -93,6 +94,7 @@ type Props = {
   guardianResend?: GuardianResendTarget | null;
   rosterLocked?: boolean;
   majorityReviewPending?: boolean;
+  passCta?: { registrationId: string; walletPreferred?: boolean } | null;
 };
 
 export function RegistrationDashboard({
@@ -117,6 +119,7 @@ export function RegistrationDashboard({
   guardianResend = null,
   rosterLocked = false,
   majorityReviewPending = false,
+  passCta = null,
 }: Props) {
   const hero = nextHero(checklist);
   const hrefStep = hero.code === "DONE" ? "riepilogo" : (REQUIREMENT_STEP[hero.code] ?? "dati");
@@ -262,6 +265,12 @@ export function RegistrationDashboard({
         <p className={styles.note}>
           {it.medicalRequiredKind}: <strong>{medicalKindLabel(medicalCertificateKind)}</strong>
         </p>
+      ) : null}
+
+      {passCta ? (
+        <Panel title={it.lcsPassPanelTitle} description={it.lcsPassPanelLead} icon="link">
+          <PassButton registrationId={passCta.registrationId} walletPreferred={passCta.walletPreferred} />
+        </Panel>
       ) : null}
 
       <Panel title={it.checklistTitle} description={progressLabel} icon="fileCheck" flush>

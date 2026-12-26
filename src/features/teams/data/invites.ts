@@ -446,7 +446,7 @@ async function linkPlayerToTeam(
   }
 
   if (!existingRegistration) {
-    await tx.registration.create({
+    const created = await tx.registration.create({
       data: {
         playerProfileId: input.profileId,
         teamId: input.teamId,
@@ -456,15 +456,41 @@ async function linkPlayerToTeam(
       },
     });
     await syncTeamBankTransferSlots(tx, input.teamId);
-    return { ok: true as const };
+    return { ok: true as const, registrationId: created.id, previousCategory: null };
   }
 
+  const previousCategory = existingRegistration.category;
   await tx.registration.update({
     where: { id: existingRegistration.id },
     data: { status: "ACCOUNT_CREATED", teamId: input.teamId, category: input.category },
   });
   await syncTeamBankTransferSlots(tx, input.teamId);
-  return { ok: true as const };
+  return { ok: true as const, registrationId: existingRegistration.id, previousCategory };
+}
+
+async function afterPassLink(input: {
+  userId: string;
+  editionId: string;
+  previousCategory: ParticipantCategory | null;
+  nextCategory: ParticipantCategory;
+  registrationId: string;
+}) {
+  try {
+    const { hookCategoryChange, hookRegistrationPassSync } = await import("@/features/lcs-pass/data/hooks");
+    if (input.previousCategory && input.previousCategory !== input.nextCategory) {
+      await hookCategoryChange({
+        userId: input.userId,
+        editionId: input.editionId,
+        previousCategory: input.previousCategory,
+        nextCategory: input.nextCategory,
+        registrationId: input.registrationId,
+      });
+      return;
+    }
+    await hookRegistrationPassSync(input.registrationId);
+  } catch {
+    // il cron copre il retry
+  }
 }
 
 export async function createAccountFromTeamLink(input: {
@@ -474,7 +500,7 @@ export async function createAccountFromTeamLink(input: {
   category: ParticipantCategory;
 }) {
   const email = input.email.toLowerCase();
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const include = { edition: true } as const;
     const found = await tx.team.findUnique({
       where: { registrationToken: input.token },
@@ -514,8 +540,19 @@ export async function createAccountFromTeamLink(input: {
       user: { id: user.id, email: user.email },
       teamId: team.id,
       teamName: team.name,
+      passHook: {
+        userId: user.id,
+        editionId: team.editionId,
+        previousCategory: linked.previousCategory,
+        nextCategory: input.category,
+        registrationId: linked.registrationId,
+      },
     };
   });
+  if (result.ok && "passHook" in result && result.passHook) {
+    await afterPassLink(result.passHook);
+  }
+  return result;
 }
 
 export async function attachExistingUserToTeamLink(input: {
@@ -524,7 +561,7 @@ export async function attachExistingUserToTeamLink(input: {
   email: string;
   category: ParticipantCategory;
 }) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const found = await tx.team.findUnique({ where: { registrationToken: input.token } });
     const team = await followMergedTeam(found, (id) => tx.team.findUnique({ where: { id } }));
     if (!team) return { ok: false as const, reason: "invalid" as const };
@@ -558,8 +595,23 @@ export async function attachExistingUserToTeamLink(input: {
       category: input.category,
     });
     if (!linked.ok) return linked;
-    return { ok: true as const, teamId: team.id, teamName: team.name };
+    return {
+      ok: true as const,
+      teamId: team.id,
+      teamName: team.name,
+      passHook: {
+        userId: input.userId,
+        editionId: team.editionId,
+        previousCategory: linked.previousCategory,
+        nextCategory: input.category,
+        registrationId: linked.registrationId,
+      },
+    };
   });
+  if (result.ok && "passHook" in result && result.passHook) {
+    await afterPassLink(result.passHook);
+  }
+  return result;
 }
 
 export async function enrollRepresentativeOnTeam(input: {
@@ -567,7 +619,7 @@ export async function enrollRepresentativeOnTeam(input: {
   teamId: string;
   category: ParticipantCategory;
 }) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const team = await tx.team.findUnique({ where: { id: input.teamId } });
     if (!team) return { ok: false as const, reason: "not_found" as const };
     if (input.category === "PLAYER" && team.rosterConfirmedAt) {
@@ -637,14 +689,29 @@ export async function enrollRepresentativeOnTeam(input: {
       }
     }
 
-    return linkPlayerToTeam(tx, {
+    const linked = await linkPlayerToTeam(tx, {
       userId: user.id,
       profileId: profile.id,
       teamId: team.id,
       editionId: team.editionId,
       category: input.category,
     });
+    if (!linked.ok) return linked;
+    return {
+      ...linked,
+      passHook: {
+        userId: user.id,
+        editionId: team.editionId,
+        previousCategory: linked.previousCategory,
+        nextCategory: input.category,
+        registrationId: linked.registrationId,
+      },
+    };
   });
+  if (result.ok && "passHook" in result && result.passHook) {
+    await afterPassLink(result.passHook);
+  }
+  return result;
 }
 
 export async function designateTeamCoach(input: { teamId: string; registrationId: string }) {
