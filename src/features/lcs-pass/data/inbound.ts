@@ -162,7 +162,7 @@ export async function searchEligibleMembers(input: {
   const q = input.q?.trim();
   const started = Date.now();
   const members: EligibleMember[] = [];
-  let lastId: string | null = null;
+  let lastExaminedId: string | null = null;
   let exhausted = false;
 
   while (members.length < take && Date.now() - started < LCS_PASS_SEARCH_BUDGET_MS) {
@@ -210,9 +210,10 @@ export async function searchEligibleMembers(input: {
       exhausted = true;
       break;
     }
-    const page = rows.slice(0, remaining);
-    exhausted = rows.length <= remaining;
-    for (const row of page) {
+    const hasMore = rows.length > remaining;
+    const batch = rows.slice(0, remaining);
+    for (const row of batch) {
+      lastExaminedId = row.id;
       const displayName = buildDisplayName(row.playerProfile.firstName, row.playerProfile.lastName);
       if (!displayName) continue;
       const target = await findTarget({
@@ -239,11 +240,18 @@ export async function searchEligibleMembers(input: {
         sourceUpdatedAt: (target?.versionedAt ?? new Date()).toISOString(),
         sourceVersion: sourceVersion ?? 1,
       });
-      lastId = row.id;
       if (members.length >= take) break;
     }
-    afterId = rows[rows.length - 1]?.id ?? afterId;
-    if (exhausted) break;
+    afterId = lastExaminedId;
+    if (members.length >= take) {
+      const examinedAllBatch = lastExaminedId === batch[batch.length - 1]?.id;
+      exhausted = examinedAllBatch && !hasMore;
+      break;
+    }
+    if (!hasMore) {
+      exhausted = true;
+      break;
+    }
   }
 
   await writeAuditLog({
@@ -254,6 +262,10 @@ export async function searchEligibleMembers(input: {
     metadata: { category, limit: take, resultCount: members.length },
   }).catch(() => undefined);
 
-  const nextCursor = !exhausted && lastId ? encodeCursor(lastId) : null;
+  const nextCursor = exhausted
+    ? null
+    : lastExaminedId
+      ? encodeCursor(lastExaminedId)
+      : input.cursor;
   return { ok: true, members, nextCursor };
 }

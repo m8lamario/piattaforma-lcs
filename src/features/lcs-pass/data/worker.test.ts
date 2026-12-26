@@ -173,6 +173,141 @@ describe("worker: ritiro in volo e applied:false", () => {
     expect(vi.mocked(lease.acquireLeasedTargets).mock.calls.length).toBeLessThanOrEqual(2);
   });
 
+  it("riga ERASED + PASS_TOMBSTONED: manda erase, applied:true erased:false, pulisce il blocco", async () => {
+    store.row = activeRow({
+      desiredStatus: "ERASED",
+      blockedReason: "PASS_TOMBSTONED",
+      lastSentStatus: "ACTIVE",
+      lastSentPassId: "p1",
+      lastSentVersion: 2,
+      queuedPayload: {
+        displayName: "Marco R.",
+        teamName: "A",
+        schoolName: "S",
+        editionLabel: "Cup",
+        editionEndsAt: "2026-06-01T22:00:00.000Z",
+        eligibility: "APPROVED",
+        userLifecycle: "ACTIVE",
+      },
+    });
+    findUnique.mockImplementation(async () => store.row);
+    updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      if (store.row) Object.assign(store.row, data);
+      return { count: 1 };
+    });
+    const { runPassSyncWorker } = await import("./worker");
+    const { resetOutboundRateLimitForTests } = await import("./outbound-limit");
+    resetOutboundRateLimitForTests();
+    const client = {
+      sync: vi.fn(),
+      status: vi.fn(),
+      erase: vi.fn(async () => ({
+        kind: "success" as const,
+        status: 200,
+        body: { applied: true, erased: false },
+      })),
+      webLink: vi.fn(),
+      walletLink: vi.fn(),
+    };
+    await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
+    expect(client.erase).toHaveBeenCalledTimes(1);
+    expect(client.sync).not.toHaveBeenCalled();
+    expect(client.status).not.toHaveBeenCalled();
+    expect(store.row?.lastSentStatus).toBe("ERASED");
+    expect(store.row?.blockedReason).toBeNull();
+    expect(store.row?.dirtyAt).toBeNull();
+  });
+
+  it("riga REVOKED + PRIVACY: solo status, niente sync con dati personali", async () => {
+    store.row = activeRow({
+      desiredStatus: "REVOKED",
+      blockedReason: "PRIVACY",
+      lastSentStatus: "ACTIVE",
+      lastSentPassId: "p1",
+      lastSentVersion: 2,
+    });
+    findUnique.mockImplementation(async () => store.row);
+    updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      if (store.row) Object.assign(store.row, data);
+      return { count: 1 };
+    });
+    const { runPassSyncWorker } = await import("./worker");
+    const { resetOutboundRateLimitForTests } = await import("./outbound-limit");
+    resetOutboundRateLimitForTests();
+    const client = {
+      sync: vi.fn(),
+      status: vi.fn(async () => ({ kind: "success" as const, status: 200, body: { applied: true } })),
+      erase: vi.fn(),
+      webLink: vi.fn(),
+      walletLink: vi.fn(),
+    };
+    await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
+    expect(client.status).toHaveBeenCalledTimes(1);
+    expect(client.status).toHaveBeenCalledWith(expect.objectContaining({ status: "REVOKED" }), expect.any(String));
+    expect(client.sync).not.toHaveBeenCalled();
+    expect(store.row?.lastSentStatus).toBe("REVOKED");
+    expect(store.row?.blockedReason).toBeNull();
+    expect(store.row?.dirtyAt).toBeNull();
+  });
+
+  it("ACTIVE + PRIVACY: non invia", async () => {
+    store.row = activeRow({
+      desiredStatus: "ACTIVE",
+      blockedReason: "PRIVACY",
+      lastSentStatus: null,
+      lastSentPassId: null,
+      lastSentVersion: null,
+    });
+    findUnique.mockImplementation(async () => store.row);
+    updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      if (store.row) Object.assign(store.row, data);
+      return { count: 1 };
+    });
+    const { runPassSyncWorker } = await import("./worker");
+    const { resetOutboundRateLimitForTests } = await import("./outbound-limit");
+    resetOutboundRateLimitForTests();
+    const client = {
+      sync: vi.fn(),
+      status: vi.fn(),
+      erase: vi.fn(),
+      webLink: vi.fn(),
+      walletLink: vi.fn(),
+    };
+    await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
+    expect(client.sync).not.toHaveBeenCalled();
+    expect(client.status).not.toHaveBeenCalled();
+    expect(client.erase).not.toHaveBeenCalled();
+  });
+
+  it("erase applied:false resta ritentabile", async () => {
+    store.row = activeRow({
+      desiredStatus: "ERASED",
+      blockedReason: "PASS_TOMBSTONED",
+      lastSentStatus: "ACTIVE",
+      lastSentPassId: "p1",
+      lastSentVersion: 2,
+    });
+    findUnique.mockImplementation(async () => store.row);
+    updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      if (store.row) Object.assign(store.row, data);
+      return { count: 1 };
+    });
+    const { runPassSyncWorker } = await import("./worker");
+    const { resetOutboundRateLimitForTests } = await import("./outbound-limit");
+    resetOutboundRateLimitForTests();
+    const client = {
+      sync: vi.fn(),
+      status: vi.fn(),
+      erase: vi.fn(async () => ({ kind: "success" as const, status: 200, body: { applied: false, erased: false } })),
+      webLink: vi.fn(),
+      walletLink: vi.fn(),
+    };
+    await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
+    expect(store.row?.lastErrorCode).toBe("STALE_VERSION");
+    expect(store.row?.dirtyAt).not.toBeNull();
+    expect(store.row?.blockedReason).toBe("PASS_TOMBSTONED");
+  });
+
   it("applied:false forza STALE_VERSION e tiene dirty", async () => {
     store.row = activeRow();
     findUnique.mockImplementation(async () => store.row);

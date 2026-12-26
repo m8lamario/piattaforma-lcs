@@ -44,10 +44,12 @@ export async function persistAlignedSuccess(input: {
   const aligned: Prisma.PassSyncTargetUpdateManyMutationInput = {
     lastSentStatus: input.lastSentStatus,
     lastSentFingerprint: input.lastSentFingerprint,
+    fingerprint: input.lastSentFingerprint,
     lastSentVersion: input.sentVersion,
     lastSentPassId: input.lastSentPassId,
     lastSentAt: input.now,
     lastErrorCode: null,
+    blockedReason: null,
     lastSyncN: input.lastSyncN,
     lastStatusN: input.lastStatusN,
     lastEraseN: input.lastEraseN,

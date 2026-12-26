@@ -15,7 +15,8 @@ import {
   syncRequestBody,
   type SendOp,
 } from "../domain/sendPlan";
-import type { PassSyncTargetState } from "../domain/types";
+import { fingerprintOf } from "../domain/fingerprint";
+import type { PassDesiredStatus, PassSyncTargetState } from "../domain/types";
 import { createLcsPassClient, outboundReady, type LcsPassClient } from "./client";
 import { acquireLeasedTargets, releaseLease, renewLease } from "./lease";
 import { consumeOutboundSlot } from "./outbound-limit";
@@ -37,6 +38,14 @@ function bumpFields(target: PassSyncTargetState, op: SendOp) {
   if (op === "sync") return { lastSyncN: n.lastSyncN };
   if (op === "erase") return { lastEraseN: n.lastEraseN };
   return { lastStatusN: n.lastStatusN };
+}
+
+function alignedFingerprint(target: PassSyncTargetState, sentStatus: PassDesiredStatus, clearPayload: boolean) {
+  return fingerprintOf({
+    desiredStatus: sentStatus,
+    payload: clearPayload ? null : target.queuedPayload,
+    blockedReason: null,
+  });
 }
 
 async function processTarget(
@@ -212,7 +221,7 @@ async function processTarget(
           sentVersion: target.sourceVersion,
           now,
           lastSentStatus: "ERASED",
-          lastSentFingerprint: target.fingerprint,
+          lastSentFingerprint: alignedFingerprint(target, "ERASED", true),
           lastSentPassId: passId,
           lastSyncN: target.lastSyncN,
           lastStatusN: target.lastStatusN,
@@ -230,7 +239,7 @@ async function processTarget(
     sentVersion: target.sourceVersion,
     now,
     lastSentStatus: sentStatus,
-    lastSentFingerprint: target.fingerprint,
+    lastSentFingerprint: alignedFingerprint(target, sentStatus, false),
     lastSentPassId: passId,
     lastSyncN: target.lastSyncN,
     lastStatusN: target.lastStatusN,

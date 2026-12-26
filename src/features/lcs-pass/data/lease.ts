@@ -1,6 +1,8 @@
+import { Prisma } from "@generated/client";
 import { prisma } from "@/shared/lib/prisma";
 import { LCS_PASS_LEASE_MS } from "../config";
 import { sendPriority } from "../domain/desiredStatus";
+import { BLOCK_ALLOWS_SEND_SQL } from "../domain/sendPlan";
 import type { PassDesiredStatus } from "../domain/types";
 import { toState } from "./targets";
 
@@ -12,7 +14,7 @@ export async function acquireLeasedTargets(input: { limit: number; owner: string
       SELECT "id"
       FROM "PassSyncTarget"
       WHERE
-        "blockedReason" IS NULL
+        ${Prisma.raw(BLOCK_ALLOWS_SEND_SQL)}
         AND "desiredStatus" <> 'NONE'
         AND ("leaseUntil" IS NULL OR "leaseUntil" < ${now})
         AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= ${now})

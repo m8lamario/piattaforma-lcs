@@ -93,6 +93,18 @@ describe("applyWorkspaceToTarget", () => {
     loadRegistrationWorkspace.mockReset();
   });
 
+  it("proiezione live su riga PRIVACY: holdDemotion comunque", async () => {
+    findTarget.mockResolvedValue({ ...existing, blockedReason: "PRIVACY" });
+    upsertTargetState.mockResolvedValue({ ...existing, blockedReason: "PRIVACY", pendingDesiredStatus: "SUSPENDED" });
+    const { applyWorkspaceToTarget } = await import("./project");
+    await applyWorkspaceToTarget({
+      workspace: workspace({ status: "APPROVED", projectedStatus: "IN_PROGRESS" }),
+      now,
+    });
+    expect(upsertTargetState.mock.calls[0]?.[0].holdDemotion).toBe(true);
+    expect(upsertTargetState.mock.calls[0]?.[0].desiredStatus).toBe("SUSPENDED");
+  });
+
   it("proiezione live con APPROVED memorizzato: holdDemotion", async () => {
     findTarget.mockResolvedValue(existing);
     upsertTargetState.mockResolvedValue({ ...existing, pendingDesiredStatus: "SUSPENDED" });

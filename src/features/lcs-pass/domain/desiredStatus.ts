@@ -133,7 +133,7 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
   if (status === "WITHDRAWN" || status === "REMOVED") {
     return {
       desiredStatus: ifAttempted(input.firstAttemptAt, "REVOKED"),
-      blockedReason: privacyBlock && input.firstAttemptAt ? "PRIVACY" : null,
+      blockedReason: null,
       freezeDisplayName: privacyBlock,
       skipBecauseNotStarted: false,
       leaveUnchanged: false,
@@ -162,7 +162,7 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
   if (status && LOST_APPROVED.has(status)) {
     return {
       desiredStatus: ifAttempted(input.firstAttemptAt, "SUSPENDED"),
-      blockedReason: privacyBlock && input.firstAttemptAt ? "PRIVACY" : null,
+      blockedReason: null,
       freezeDisplayName: privacyBlock,
       skipBecauseNotStarted: false,
       leaveUnchanged: false,

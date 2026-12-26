@@ -208,6 +208,50 @@ describe("upsertTargetState", () => {
     expect(updateMany.mock.calls[0]?.[0].data.blockedReason).toBe("AUTH");
   });
 
+  it("ERASED su PASS_TOMBSTONED: tiene il blocco e sporca per l'invio", async () => {
+    const { upsertTargetState } = await import("./targets");
+    const row = existing({
+      blockedReason: "PASS_TOMBSTONED",
+      desiredStatus: "ACTIVE",
+      dirtyAt: null,
+      nextAttemptAt: new Date("2099-01-01T00:00:00.000Z"),
+    });
+    findUnique.mockResolvedValueOnce(row).mockResolvedValueOnce({ ...row, desiredStatus: "ERASED" });
+    updateMany.mockResolvedValue({ count: 1 });
+    await upsertTargetState({
+      key,
+      desiredStatus: "ERASED",
+      payload: null,
+      blockedReason: null,
+      freezeDisplayName: true,
+    });
+    expect(updateMany.mock.calls[0]?.[0].data.blockedReason).toBe("PASS_TOMBSTONED");
+    expect(updateMany.mock.calls[0]?.[0].data.desiredStatus).toBe("ERASED");
+    expect(updateMany.mock.calls[0]?.[0].data.dirtyAt).toBeInstanceOf(Date);
+    expect(updateMany.mock.calls[0]?.[0].data.nextAttemptAt).toBeInstanceOf(Date);
+  });
+
+  it("PRIVACY su REVOKED: non è protetto, si può azzerare", async () => {
+    const { upsertTargetState } = await import("./targets");
+    const row = existing({
+      blockedReason: "PRIVACY",
+      desiredStatus: "ACTIVE",
+      dirtyAt: null,
+    });
+    findUnique.mockResolvedValueOnce(row).mockResolvedValueOnce({ ...row, desiredStatus: "REVOKED", blockedReason: null });
+    updateMany.mockResolvedValue({ count: 1 });
+    await upsertTargetState({
+      key,
+      desiredStatus: "REVOKED",
+      payload: null,
+      blockedReason: null,
+      freezeDisplayName: true,
+    });
+    expect(updateMany.mock.calls[0]?.[0].data.blockedReason).toBeNull();
+    expect(updateMany.mock.calls[0]?.[0].data.desiredStatus).toBe("REVOKED");
+    expect(updateMany.mock.calls[0]?.[0].data.dirtyAt).toBeInstanceOf(Date);
+  });
+
   it("fingerprint e stato invariati già inviati: non sporca", async () => {
     const { fingerprintOf } = await import("../domain/fingerprint");
     const { upsertTargetState } = await import("./targets");
