@@ -73,6 +73,12 @@ export async function proxy(request: NextRequest) {
     return fileResponse;
   }
 
+  if (pathname.startsWith("/api/s2s/") || pathname.startsWith("/api/jobs/")) {
+    return NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+  }
+
   if (pathname === "/api/mcp/file" || pathname === "/mcp") {
     const mcpResponse = NextResponse.next({
       request: { headers: requestHeaders },

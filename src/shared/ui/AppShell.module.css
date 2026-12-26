@@ -382,6 +382,7 @@
 .content {
   flex: 1 0 auto;
   width: 100%;
+  min-width: 0;
   padding: var(--space-page-y-sm) var(--space-page-x-sm);
   display: flex;
   flex-direction: column;
@@ -396,6 +397,7 @@
 .content > * {
   width: 100%;
   max-width: var(--content-max-canvas);
+  min-width: 0;
 }
 
 @media (max-width: 959px) {

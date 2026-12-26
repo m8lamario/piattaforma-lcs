@@ -1,0 +1,10 @@
+.wrap {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

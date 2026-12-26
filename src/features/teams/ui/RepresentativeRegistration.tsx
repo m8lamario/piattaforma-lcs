@@ -7,7 +7,8 @@ import { Button } from "@/shared/ui/Button";
 import { it } from "@/shared/i18n/it";
 import fields from "@/shared/ui/form.module.css";
 import styles from "./RepresentativeDashboard.module.css";
-import type { RepresentativeOwnRegistration } from "./representativeOwn";
+import type { RepresentativeOwnRegistration, RepresentativePassCta } from "./representativeOwn";
+import { PassButton } from "@/features/lcs-pass/ui/PassButton";
 import {
   readRepresentativeFlowOpen,
   resumeRepresentativeFlowFromLocation,
@@ -22,9 +23,16 @@ type Props = {
   category: Category;
   own: RepresentativeOwnRegistration;
   rosterLocked?: boolean;
+  passCta?: RepresentativePassCta | null;
 };
 
-export function RepresentativeRegistration({ teamId, category, own, rosterLocked = false }: Props) {
+export function RepresentativeRegistration({
+  teamId,
+  category,
+  own,
+  rosterLocked = false,
+  passCta = null,
+}: Props) {
   const settled =
     own.projectedStatus === "WITHDRAWN" ||
     own.projectedStatus === "REMOVED" ||
@@ -58,7 +66,14 @@ export function RepresentativeRegistration({ teamId, category, own, rosterLocked
     />
   );
 
-  if (settled) return panel;
+  if (settled) {
+    return (
+      <div className={styles.flowStack}>
+        {panel}
+        {passCta ? <PassButton registrationId={passCta.registrationId} walletPreferred={passCta.walletPreferred} /> : null}
+      </div>
+    );
+  }
 
   if (!open) {
     return (

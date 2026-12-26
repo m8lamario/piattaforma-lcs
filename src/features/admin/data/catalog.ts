@@ -302,6 +302,7 @@ export async function createCompetitionWithEdition(input: {
   isActive: boolean;
   registrationOpensAt: Date | null;
   registrationClosesAt: Date | null;
+  endsAt: Date | null;
   medicalCertificateKind: MedicalCertificateKind;
   requirements: { code: RequirementCode; required: boolean; appliesTo: RequirementAudience }[];
 }) {
@@ -321,6 +322,7 @@ export async function createCompetitionWithEdition(input: {
           isActive: input.isActive,
           registrationOpensAt: input.registrationOpensAt,
           registrationClosesAt: input.registrationClosesAt,
+          endsAt: input.endsAt,
           medicalCertificateKind: input.medicalCertificateKind,
           requirements: { create: input.requirements },
         },
@@ -341,6 +343,7 @@ export async function updateEditionAdmin(input: {
   isActive: boolean;
   registrationOpensAt: Date | null;
   registrationClosesAt: Date | null;
+  endsAt: Date | null;
   medicalCertificateKind: MedicalCertificateKind;
   requirements: { code: RequirementCode; required: boolean; appliesTo: RequirementAudience }[];
 }) {
@@ -357,6 +360,7 @@ export async function updateEditionAdmin(input: {
         isActive: input.isActive,
         registrationOpensAt: input.registrationOpensAt,
         registrationClosesAt: input.registrationClosesAt,
+        endsAt: input.endsAt,
         medicalCertificateKind: input.medicalCertificateKind,
       },
     });

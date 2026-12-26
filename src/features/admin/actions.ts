@@ -51,11 +51,33 @@ import {
 import { realignOpenDocumentsForEdition } from "@/features/documents/data/inspect";
 import { parseMedicalCertificateKind } from "@/features/documents/domain/medicalRequirement";
 import { it } from "@/shared/i18n/it";
+import { romeDatetimeLocalToUtc, validateEditionEndsAt } from "@/features/lcs-pass/domain/endsAt";
+import { hookEditionPassSync } from "@/features/lcs-pass/data/hooks";
 
 function parseOptionalDate(value?: string) {
   if (!value?.trim()) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function readEditionEndsAt(
+  formData: FormData,
+  bounds: { startsAt: Date | null; registrationClosesAt: Date | null },
+): { ok: true; value: Date | null } | { ok: false; error: string } {
+  const raw = String(formData.get("endsAt") ?? "").trim();
+  if (!raw) return { ok: true, value: null };
+  const value = romeDatetimeLocalToUtc(raw);
+  if (!value) return { ok: false, error: "Data di fine edizione non valida (Europe/Rome)." };
+  const order = validateEditionEndsAt({
+    endsAt: value,
+    startsAt: bounds.startsAt,
+    registrationClosesAt: bounds.registrationClosesAt,
+  });
+  if (order) return { ok: false, error: order };
+  if (value.getTime() < Date.now() && formData.get("confirmPastEndsAt") !== "on") {
+    return { ok: false, error: it.lcsPassEndsAtPastConfirm };
+  }
+  return { ok: true, value };
 }
 
 function parseOptionalAmount(value?: string) {
@@ -124,6 +146,9 @@ export async function createEditionAction(_prev: ActionFailure | undefined, form
   if (!parsed.success) {
     return failValidation(parsed.error.issues[0]?.message);
   }
+  const closesAt = parseOptionalDate(parsed.data.registrationClosesAt);
+  const endsAt = readEditionEndsAt(formData, { startsAt: null, registrationClosesAt: closesAt });
+  if (!endsAt.ok) return failValidation(endsAt.error);
   const created = await createCompetitionWithEdition({
     ...parsed.data,
     medicalCertificateKind: parseMedicalCertificateKind(parsed.data.medicalCertificateKind),
@@ -132,7 +157,8 @@ export async function createEditionAction(_prev: ActionFailure | undefined, form
     teamFeeAmount: canFees ? parseOptionalAmount(parsed.data.teamFeeAmount) : null,
     isActive: parsed.data.isActive === "on",
     registrationOpensAt: parseOptionalDate(parsed.data.registrationOpensAt),
-    registrationClosesAt: parseOptionalDate(parsed.data.registrationClosesAt),
+    registrationClosesAt: closesAt,
+    endsAt: endsAt.value,
     requirements: requirementsFromForm(formData),
   });
   const editionId = created.editions[0]?.id;
@@ -170,6 +196,15 @@ export async function updateEditionAction(_prev: ActionFailure | undefined, form
   }
   const nextKind = parseMedicalCertificateKind(parsed.data.medicalCertificateKind);
   const previousKind = existing.medicalCertificateKind;
+  const closesAt = parseOptionalDate(parsed.data.registrationClosesAt);
+  const endsAt = readEditionEndsAt(formData, {
+    startsAt: existing.startsAt,
+    registrationClosesAt: closesAt,
+  });
+  if (!endsAt.ok) return failValidation(endsAt.error);
+  const previousEndsAt = existing.endsAt?.getTime() ?? null;
+  const previousName = existing.name;
+  const previousYear = existing.year;
   await updateEditionAdmin({
     id,
     name: parsed.data.editionName,
@@ -183,7 +218,8 @@ export async function updateEditionAction(_prev: ActionFailure | undefined, form
     teamFeeAmount: canFees ? parseOptionalAmount(parsed.data.teamFeeAmount) : decimalAmount(existing.teamFeeAmount),
     isActive: parsed.data.isActive === "on",
     registrationOpensAt: parseOptionalDate(parsed.data.registrationOpensAt),
-    registrationClosesAt: parseOptionalDate(parsed.data.registrationClosesAt),
+    registrationClosesAt: closesAt,
+    endsAt: endsAt.value,
     requirements: requirementsFromForm(formData),
   });
   if (previousKind !== nextKind) {
@@ -199,9 +235,17 @@ export async function updateEditionAction(_prev: ActionFailure | undefined, form
         ? undefined
         : { medicalCertificateKindFrom: previousKind, medicalCertificateKindTo: nextKind },
   });
+  if (
+    (endsAt.value?.getTime() ?? null) !== previousEndsAt ||
+    parsed.data.editionName !== previousName ||
+    parsed.data.year !== previousYear
+  ) {
+    await hookEditionPassSync(id);
+  }
   revalidatePath("/admin/edizioni");
   revalidatePath(`/admin/edizioni/${id}`);
   revalidatePath("/admin/documenti");
+  revalidatePath("/admin/lcs-pass");
   return {};
 }
 

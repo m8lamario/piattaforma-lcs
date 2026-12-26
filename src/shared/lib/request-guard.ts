@@ -40,17 +40,21 @@ export async function clientKey(prefix: string) {
   return `${prefix}:${ip}`;
 }
 
-export async function consumeRateLimit(key: string, limit: number, windowMs: number) {
+export async function consumeRateLimitStrict(key: string, limit: number, windowMs: number) {
   const since = new Date(Date.now() - windowMs);
-  try {
-    return await prisma.$transaction(async (tx) => {
-      const count = await tx.rateLimitHit.count({
-        where: { key, createdAt: { gt: since } },
-      });
-      if (count >= limit) return false;
-      await tx.rateLimitHit.create({ data: { key } });
-      return true;
+  return prisma.$transaction(async (tx) => {
+    const count = await tx.rateLimitHit.count({
+      where: { key, createdAt: { gt: since } },
     });
+    if (count >= limit) return false;
+    await tx.rateLimitHit.create({ data: { key } });
+    return true;
+  });
+}
+
+export async function consumeRateLimit(key: string, limit: number, windowMs: number) {
+  try {
+    return await consumeRateLimitStrict(key, limit, windowMs);
   } catch {
     return allowRequest(fallbackStore, key, limit, windowMs);
   }

@@ -31,6 +31,7 @@ import { ButtonLink } from "@/shared/ui/Button";
 import { loadAppShell } from "@/shared/ui/loadAppShell";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { it } from "@/shared/i18n/it";
+import { loadAreaPassCta } from "@/features/lcs-pass/data/areaPass";
 
 function scheduleWorkspaceFollowUp(workspace: PlayerWorkspace | null, viewing: boolean) {
   if (!workspace || viewing) return;
@@ -109,6 +110,9 @@ export default async function AreaPage() {
           workspace && workspace.registration.teamId === team.id
             ? toRepresentativeOwnRegistration(workspace)
             : null;
+        const passCta = ownRegistration
+          ? await loadAreaPassCta({ userId, registrationId: ownRegistration.registrationId })
+          : null;
         const canChooseRole = !activeOwn && isRegistrationWindowOpen(editionWindow);
         const schoolChecklist = projectSchoolChecklist({
           representativeEmailVerified: shell.emailVerified,
@@ -188,6 +192,7 @@ export default async function AreaPage() {
                   : null
               }
               schoolChecklist={schoolChecklist}
+              passCta={passCta}
             />
           </>
         );
@@ -270,6 +275,7 @@ export default async function AreaPage() {
           guardianResend={guardianResend}
           rosterLocked={workspace.registration.rosterLocked}
           majorityReviewPending={workspace.majorityState === "majority_review_pending"}
+          passCta={await loadAreaPassCta({ userId, registrationId: workspace.registration.id })}
         />
       </>
     );

@@ -308,6 +308,17 @@ export async function anonymizeSchoolAccount(input: { schoolId: string; confirm:
       },
     });
   }
+  try {
+    const { hookAccountErased, hookRegistrationsPassSync } = await import("@/features/lcs-pass/data/hooks");
+    if (decision.plan.registrationIds.length > 0) {
+      await hookRegistrationsPassSync(decision.plan.registrationIds);
+    }
+    for (const userId of decision.plan.exclusiveUserIds) {
+      await hookAccountErased(userId);
+    }
+  } catch {
+    // il cron copre il retry
+  }
   return { ok: true as const, plan: decision.plan };
 }
 
@@ -319,6 +330,18 @@ export async function deleteSchoolAccount(input: { schoolId: string; confirm: st
   if (!accounts.ok) {
     return { ok: false as const, code: accounts.code, error: userMessage(accounts.code) };
   }
+
+  const passKeys =
+    decision.plan.registrationIds.length > 0
+      ? await prisma.registration.findMany({
+          where: { id: { in: decision.plan.registrationIds } },
+          select: {
+            category: true,
+            editionId: true,
+            playerProfile: { select: { userId: true } },
+          },
+        })
+      : [];
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -397,6 +420,21 @@ export async function deleteSchoolAccount(input: { schoolId: string; confirm: st
       return { ok: false as const, code: "SCHOOL_DELETE_BLOCKED" as const, error: userMessage("SCHOOL_DELETE_BLOCKED") };
     }
     throw error;
+  }
+  try {
+    const { hookAccountErased, hookKeysRevoked } = await import("@/features/lcs-pass/data/hooks");
+    await hookKeysRevoked(
+      passKeys.map((row) => ({
+        externalUserId: row.playerProfile.userId,
+        editionId: row.editionId,
+        category: row.category,
+      })),
+    );
+    for (const userId of decision.plan.exclusiveUserIds) {
+      await hookAccountErased(userId);
+    }
+  } catch {
+    // il cron copre il retry
   }
   return { ok: true as const, plan: decision.plan };
 }

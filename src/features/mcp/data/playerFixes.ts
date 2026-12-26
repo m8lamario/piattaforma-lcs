@@ -162,6 +162,12 @@ export async function applyPlayerFix(input: {
     metadata: { player_id: proposal.playerProfileId },
     trace: input.trace,
   });
+  try {
+    const { hookUserPassSync } = await import("@/features/lcs-pass/data/hooks");
+    await hookUserPassSync(proposal.playerProfile.userId);
+  } catch {
+    // il cron copre il retry
+  }
   return { ok: true as const, proposal_id: proposal.id, status: "applicata" as const, idempotent: false };
 }
 
@@ -215,6 +221,12 @@ export async function revertPlayerFix(input: {
     metadata: { player_id: proposal.playerProfileId },
     trace: input.trace,
   });
+  try {
+    const { hookUserPassSync } = await import("@/features/lcs-pass/data/hooks");
+    await hookUserPassSync(proposal.playerProfile.userId);
+  } catch {
+    // il cron copre il retry
+  }
   return { ok: true as const, proposal_id: proposal.id, status: "annullata" as const };
 }
 

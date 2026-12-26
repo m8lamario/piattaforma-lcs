@@ -60,3 +60,8 @@ export async function seedTeamBatchPeople() {
 export function registrationStatus(email: string) {
   return run("registration-status", email);
 }
+
+export function prepareLcsPassE2e() {
+  const raw = run("prepare-lcs-pass-e2e", "ok");
+  return JSON.parse(raw) as { editionId: string; playerEmail: string; registrationId: string };
+}

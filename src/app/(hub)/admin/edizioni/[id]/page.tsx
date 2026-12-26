@@ -7,6 +7,8 @@ import { SupervisorInviteForm } from "@/features/league/ui/SupervisorInviteForm"
 import { SupervisorStatusForm } from "@/features/league/ui/SupervisorStatusForm";
 import { StatusChip } from "@/shared/ui/StatusChip";
 import { decimalText, toDatetimeLocalValue } from "@/features/admin/domain/format";
+import { utcToRomeDatetimeLocal } from "@/features/lcs-pass/domain/endsAt";
+import { CopyIdButton } from "@/features/lcs-pass/ui/CopyIdButton";
 import { AdminFrame } from "@/features/admin/ui/AdminFrame";
 import { isSuperAdmin } from "@/shared/authz/getActor";
 import { requireStaff } from "@/shared/authz/requireStaff";
@@ -54,6 +56,9 @@ export default async function AdminEditionDetailPage({ params }: Props) {
         }
       />
       {edition._count.registrations > 0 ? <p className={styles.meta}>{it.adminEditionHasRegistrations}</p> : null}
+      <p className={styles.meta}>
+        ID: <code>{edition.id}</code> <CopyIdButton value={edition.id} label={it.lcsPassCopyId} />
+      </p>
       <EditionForm
         mode="edit"
         canManageFees={isSuperAdmin(actor)}
@@ -69,6 +74,7 @@ export default async function AdminEditionDetailPage({ params }: Props) {
           isActive: edition.isActive,
           registrationOpensAt: toDatetimeLocalValue(edition.registrationOpensAt),
           registrationClosesAt: toDatetimeLocalValue(edition.registrationClosesAt),
+          endsAt: edition.endsAt ? utcToRomeDatetimeLocal(edition.endsAt) : "",
           competitionName: edition.competition.name,
           requirements: edition.requirements,
         }}

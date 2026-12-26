@@ -11,6 +11,10 @@
     {
       "path": "/api/jobs/majority-notice",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/jobs/lcs-pass-sync",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

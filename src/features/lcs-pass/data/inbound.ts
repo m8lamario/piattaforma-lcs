@@ -1,0 +1,259 @@
+import { prisma } from "@/shared/lib/prisma";
+import { lcsPassS2sReadEnabled } from "../config";
+import { LCS_PASS_SEARCH_BUDGET_MS, LCS_PASS_SEARCH_DEFAULT_LIMIT, LCS_PASS_SEARCH_MAX_LIMIT } from "../config";
+import type { AuthorizedPassSnapshot, EligibleMember, PassCategory } from "../domain/types";
+import { buildDisplayName } from "../domain/displayName";
+import { loadRegistrationWorkspace } from "@/features/registrations/data/workspace";
+import { applyWorkspaceToTarget, editionLabelOf, isEditionPassReady, payloadFromWorkspace } from "./project";
+import { findTarget, keepSnapshotQueued } from "./targets";
+import { nextSourceVersion } from "./sequence";
+import { writeAuditLog } from "@/shared/lib/audit";
+
+export type SnapshotResult =
+  | { ok: true; body: AuthorizedPassSnapshot }
+  | { ok: false; status: number; code: string };
+
+function parseCategory(value: string | null): PassCategory | null {
+  if (value === "PLAYER" || value === "STAFF") return value;
+  return null;
+}
+
+async function ensurePositiveVersion(targetId: string, current: number) {
+  if (current >= 1) return current;
+  const next = await nextSourceVersion();
+  await prisma.passSyncTarget.update({
+    where: { id: targetId },
+    data: { sourceVersion: next, versionedAt: new Date(), dirtyAt: new Date(), nextAttemptAt: new Date() },
+  });
+  return next;
+}
+
+export async function getPassSnapshot(input: {
+  externalUserId: string | null;
+  editionId: string | null;
+  category: string | null;
+}): Promise<SnapshotResult> {
+  if (!lcsPassS2sReadEnabled()) return { ok: false, status: 503, code: "SNAPSHOT_DISABLED" };
+  const category = parseCategory(input.category);
+  if (!input.externalUserId || !input.editionId || !category) {
+    return { ok: false, status: 400, code: "INVALID_PAYLOAD" };
+  }
+
+  const edition = await prisma.edition.findUnique({
+    where: { id: input.editionId },
+    select: { id: true, endsAt: true, passSyncStartedAt: true },
+  });
+  if (!edition || !edition.passSyncStartedAt) return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+  if (!edition.endsAt) return { ok: false, status: 409, code: "EDITION_ENDS_AT_MISSING" };
+
+  const registration = await prisma.registration.findFirst({
+    where: {
+      editionId: input.editionId,
+      category,
+      playerProfile: { userId: input.externalUserId },
+    },
+    select: { id: true },
+  });
+  if (!registration) return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+
+  const workspace = await loadRegistrationWorkspace(registration.id);
+  if (!workspace) return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+  if (!isEditionPassReady(workspace.registration)) {
+    return workspace.registration.endsAt
+      ? { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" }
+      : { ok: false, status: 409, code: "EDITION_ENDS_AT_MISSING" };
+  }
+
+  const target = await applyWorkspaceToTarget({ workspace });
+  if (!target || target.desiredStatus !== "ACTIVE" || target.blockedReason) {
+    return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+  }
+  await keepSnapshotQueued(target.id);
+  const payload = payloadFromWorkspace(workspace) ?? findQueued(target.queuedPayload);
+  if (!payload) return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+
+  await writeAuditLog({
+    actorKind: "SYSTEM",
+    action: "LCS_PASS_SNAPSHOT",
+    entityType: "PassSyncTarget",
+    entityId: target.id,
+    metadata: { editionId: input.editionId, category },
+  }).catch(() => undefined);
+
+  const refreshed = await findTarget({
+    externalUserId: input.externalUserId,
+    editionId: input.editionId,
+    category,
+  });
+  const sourceVersion = await ensurePositiveVersion((refreshed ?? target).id, (refreshed ?? target).sourceVersion);
+  return {
+    ok: true,
+    body: {
+      externalUserId: input.externalUserId,
+      editionId: input.editionId,
+      category,
+      displayName: payload.displayName,
+      teamName: payload.teamName,
+      schoolName: payload.schoolName,
+      editionLabel: payload.editionLabel,
+      editionEndsAt: payload.editionEndsAt,
+      sourceUpdatedAt: (refreshed ?? target).versionedAt.toISOString(),
+      eligibility: "APPROVED",
+      userLifecycle: "ACTIVE",
+      eslMemberId: payload.eslMemberId,
+      sourceRegistrationId: payload.sourceRegistrationId,
+      sourceVersion,
+    },
+  };
+}
+
+function findQueued(value: unknown) {
+  if (!value || typeof value !== "object") return null;
+  return value as {
+    displayName: string;
+    teamName: string;
+    schoolName: string;
+    editionLabel: string;
+    editionEndsAt: string;
+    eslMemberId?: string;
+    sourceRegistrationId?: string;
+  };
+}
+
+function decodeCursor(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as { id?: string };
+    return parsed.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function encodeCursor(id: string) {
+  return Buffer.from(JSON.stringify({ id }), "utf8").toString("base64url");
+}
+
+export async function searchEligibleMembers(input: {
+  editionId: string | null;
+  category: string | null;
+  q: string | null;
+  externalUserId: string | null;
+  eslMemberId: string | null;
+  limit: string | null;
+  cursor: string | null;
+}): Promise<{ ok: true; members: EligibleMember[]; nextCursor: string | null } | SnapshotResult> {
+  if (!lcsPassS2sReadEnabled()) return { ok: false, status: 503, code: "SNAPSHOT_DISABLED" };
+  const category = parseCategory(input.category);
+  if (!input.editionId || !category) return { ok: false, status: 400, code: "INVALID_PAYLOAD" };
+
+  const edition = await prisma.edition.findUnique({
+    where: { id: input.editionId },
+    select: { id: true, endsAt: true, passSyncStartedAt: true, name: true, year: true },
+  });
+  if (!edition || !edition.passSyncStartedAt) return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+  if (!edition.endsAt) return { ok: false, status: 409, code: "EDITION_ENDS_AT_MISSING" };
+
+  const take = Math.min(
+    LCS_PASS_SEARCH_MAX_LIMIT,
+    Math.max(1, Number.parseInt(input.limit ?? "", 10) || LCS_PASS_SEARCH_DEFAULT_LIMIT),
+  );
+  let afterId = decodeCursor(input.cursor);
+  const q = input.q?.trim();
+  const started = Date.now();
+  const members: EligibleMember[] = [];
+  let lastId: string | null = null;
+  let exhausted = false;
+
+  while (members.length < take && Date.now() - started < LCS_PASS_SEARCH_BUDGET_MS) {
+    const remaining = take - members.length;
+    const rows = await prisma.registration.findMany({
+      where: {
+        editionId: input.editionId,
+        category,
+        status: "APPROVED",
+        playerProfile: {
+          user: {
+            lifecycleStatus: "ACTIVE",
+            ...(input.externalUserId ? { id: input.externalUserId } : {}),
+          },
+          ...(input.eslMemberId ? { id: input.eslMemberId } : {}),
+          ...(q
+            ? {
+                OR: [
+                  { firstName: { contains: q, mode: "insensitive" } },
+                  { user: { id: { contains: q, mode: "insensitive" } } },
+                ],
+              }
+            : {}),
+        },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take: remaining + 1,
+      select: {
+        id: true,
+        category: true,
+        editionId: true,
+        playerProfile: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            userId: true,
+          },
+        },
+        team: { select: { name: true, school: { select: { name: true } } } },
+      },
+    });
+    if (rows.length === 0) {
+      exhausted = true;
+      break;
+    }
+    const page = rows.slice(0, remaining);
+    exhausted = rows.length <= remaining;
+    for (const row of page) {
+      const displayName = buildDisplayName(row.playerProfile.firstName, row.playerProfile.lastName);
+      if (!displayName) continue;
+      const target = await findTarget({
+        externalUserId: row.playerProfile.userId,
+        editionId: row.editionId,
+        category,
+      });
+      if (target?.blockedReason) continue;
+      if (target && target.desiredStatus !== "ACTIVE" && target.desiredStatus !== "NONE") continue;
+      const sourceVersion = target && target.sourceVersion >= 1 ? target.sourceVersion : undefined;
+      members.push({
+        externalUserId: row.playerProfile.userId,
+        eslMemberId: row.playerProfile.id,
+        sourceRegistrationId: row.id,
+        displayName,
+        teamName: row.team.name,
+        schoolName: row.team.school.name,
+        editionId: row.editionId,
+        editionLabel: editionLabelOf(edition.name, edition.year),
+        editionEndsAt: edition.endsAt.toISOString(),
+        category,
+        eligibility: "APPROVED",
+        userLifecycle: "ACTIVE",
+        sourceUpdatedAt: (target?.versionedAt ?? new Date()).toISOString(),
+        sourceVersion: sourceVersion ?? 1,
+      });
+      lastId = row.id;
+      if (members.length >= take) break;
+    }
+    afterId = rows[rows.length - 1]?.id ?? afterId;
+    if (exhausted) break;
+  }
+
+  await writeAuditLog({
+    actorKind: "SYSTEM",
+    action: "LCS_PASS_SEARCH",
+    entityType: "Edition",
+    entityId: input.editionId,
+    metadata: { category, limit: take, resultCount: members.length },
+  }).catch(() => undefined);
+
+  const nextCursor = !exhausted && lastId ? encodeCursor(lastId) : null;
+  return { ok: true, members, nextCursor };
+}
