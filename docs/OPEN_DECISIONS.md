@@ -2,6 +2,20 @@
 
 Ogni voce: problema, opzioni, decisione necessaria, conseguenze, impatto sullo sviluppo. Finché è aperta, si usa il **workaround** indicato e si va avanti.
 
+## OD-056 Ecosistema LCS (chiusa)
+
+- **Cognome adulti in export Lega:** `fullSurnameAllowed=true` per i maggiorenni; minori seguono G5.
+- **Due consensi distinti:** M12/G15 profilo pubblico e M13/G16 statistiche; non si inferiscono da G9/M7.
+- **Cron:** `*/15` su `/api/jobs/lcs-pass-sync` resta; si aggiunge retry orario `/api/jobs/ecosystem-retry`.
+- **Activate pass:** titolare da `/area` e admin per una singola persona.
+- **OTP collegamento Lega:** 6 cifre, 10 minuti, 5 tentativi, resend 60 s, pepper dedicato, solo email account verificata.
+
+## OD-057 Testi legali M12/G15 e M13/G16
+
+- **Problema:** le quattro caselle nuove non hanno testo firmato.
+- **Workaround:** placeholder `[INSERIRE CLAUSOLA …]` in `it.ts` e `content/legal/`; flag `LCS_PUBLIC_PROFILE_CONSENT_ENABLED` spento ⇒ caselle nascoste e flag export false.
+- **Decisione necessaria:** approvazione organizzazione/legale. Fino ad allora il flag resta spento.
+
 ---
 
 ## OD-051 Pagamento cumulativo del referente (Issue #74)

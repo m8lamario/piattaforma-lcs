@@ -402,6 +402,12 @@ export async function revokeConsentBoxAction(
       codes: [code],
     });
   }
+  try {
+    const { hookConsentEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+    await hookConsentEcosystem(workspace.registration.id);
+  } catch {
+    /* retry orario */
+  }
 
   revalidatePath("/area");
   revalidatePath("/area/consensi");
@@ -550,6 +556,12 @@ export async function setOptionalConsentAction(
       codes: [code],
     });
   }
+  try {
+    const { hookConsentEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+    await hookConsentEcosystem(workspace.registration.id);
+  } catch {
+    /* retry orario */
+  }
 
   revalidatePath("/area");
   revalidatePath("/area/consensi");
@@ -645,7 +657,7 @@ export async function confirmMajorityConsentsAction(
     ...trace,
   });
 
-  const inheritedMedia = ["M7", "M8", "M9", "M10", "M11"] as const;
+  const inheritedMedia = ["M7", "M8", "M9", "M10", "M11", "M12", "M13"] as const;
   const revokedMedia = inheritedMedia.filter((code) => {
     const wasOn = workspace.inheritedDefaults[code] === true;
     return wasOn && acceptedByCode.get(code) === false;
@@ -680,6 +692,12 @@ export async function confirmMajorityConsentsAction(
       undefined,
       updated.majorityState,
     );
+    try {
+      const { hookMajorityCompletedEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+      await hookMajorityCompletedEcosystem(updated.registration.id);
+    } catch {
+      /* retry orario */
+    }
   }
   revalidatePath("/area");
   revalidatePath("/area/consensi");

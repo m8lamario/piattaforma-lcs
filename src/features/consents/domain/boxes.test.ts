@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
+  boxesFor,
   groupedConsentBoxes,
   latestChoices,
   marketingConfirmed,
@@ -25,6 +26,26 @@ function mapOf(rows: Array<Partial<ChoiceSnapshot> & { code: string; accepted: b
 }
 
 describe("caselle LCS 2026-27", () => {
+  afterEach(() => {
+    delete process.env.LCS_PUBLIC_PROFILE_CONSENT_ENABLED;
+  });
+
+  it("con flag spento nasconde M12/G15/M13/G16", () => {
+    delete process.env.LCS_PUBLIC_PROFILE_CONSENT_ENABLED;
+    expect(boxesFor({ isMinor: false }).map((box) => box.code)).not.toEqual(
+      expect.arrayContaining(["M12", "M13"]),
+    );
+    expect(boxesFor({ isMinor: true }).map((box) => box.code)).not.toEqual(
+      expect.arrayContaining(["G15", "G16"]),
+    );
+  });
+
+  it("con flag acceso mostra M12/M13 e G15/G16", () => {
+    process.env.LCS_PUBLIC_PROFILE_CONSENT_ENABLED = "true";
+    expect(boxesFor({ isMinor: false }).map((box) => box.code)).toEqual(expect.arrayContaining(["M12", "M13"]));
+    expect(boxesFor({ isMinor: true }).map((box) => box.code)).toEqual(expect.arrayContaining(["G15", "G16"]));
+  });
+
   it("chiede T1, M1, M2, M3 all’adulto e non le caselle immagini", () => {
     expect(requiredPrivacyBoxes(false, false).map((box) => box.code)).toEqual(["T1", "M1", "M2", "M3"]);
     expect(requiredPrivacyBoxes(false, false, "STAFF").map((box) => box.code)).not.toContain("M3");

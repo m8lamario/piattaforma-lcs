@@ -5,14 +5,15 @@ const store = {
   acquired: false,
 };
 
-const { findUnique, updateMany } = vi.hoisted(() => ({
+const { findUnique, updateMany, update } = vi.hoisted(() => ({
   findUnique: vi.fn(),
   updateMany: vi.fn(),
+  update: vi.fn(),
 }));
 
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
-    passSyncTarget: { findUnique, updateMany },
+    passSyncTarget: { findUnique, updateMany, update },
     lcsPassSyncControl: { findUnique: vi.fn() },
   },
 }));
@@ -46,6 +47,9 @@ vi.mock("./client", () => ({
     sync: vi.fn(),
     status: vi.fn(),
     erase: vi.fn(),
+    activate: vi.fn(),
+    webLink: vi.fn(),
+    walletLink: vi.fn(),
   }),
 }));
 
@@ -92,6 +96,11 @@ describe("worker: ritiro in volo e applied:false", () => {
   beforeEach(() => {
     findUnique.mockReset();
     updateMany.mockReset();
+    update.mockReset();
+    update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      if (store.row) Object.assign(store.row, data);
+      return store.row;
+    });
     store.row = null;
     store.acquired = false;
     vi.stubEnv("LCS_PASS_SYNC_ENABLED", "true");
@@ -121,6 +130,7 @@ describe("worker: ritiro in volo e applied:false", () => {
       erase: vi.fn(),
       webLink: vi.fn(),
       walletLink: vi.fn(),
+      activate: vi.fn(),
     };
     await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
     expect(store.row?.lastSentPassId).toBe("pass-1");
@@ -163,6 +173,7 @@ describe("worker: ritiro in volo e applied:false", () => {
       erase: vi.fn(),
       webLink: vi.fn(),
       walletLink: vi.fn(),
+      activate: vi.fn(),
     };
     const result = await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
     expect(client.sync).not.toHaveBeenCalled();
@@ -208,6 +219,7 @@ describe("worker: ritiro in volo e applied:false", () => {
       })),
       webLink: vi.fn(),
       walletLink: vi.fn(),
+      activate: vi.fn(),
     };
     await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
     expect(client.erase).toHaveBeenCalledTimes(1);
@@ -240,6 +252,7 @@ describe("worker: ritiro in volo e applied:false", () => {
       erase: vi.fn(),
       webLink: vi.fn(),
       walletLink: vi.fn(),
+      activate: vi.fn(),
     };
     await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
     expect(client.status).toHaveBeenCalledTimes(1);
@@ -272,6 +285,7 @@ describe("worker: ritiro in volo e applied:false", () => {
       erase: vi.fn(),
       webLink: vi.fn(),
       walletLink: vi.fn(),
+      activate: vi.fn(),
     };
     await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
     expect(client.sync).not.toHaveBeenCalled();
@@ -301,6 +315,7 @@ describe("worker: ritiro in volo e applied:false", () => {
       erase: vi.fn(async () => ({ kind: "success" as const, status: 200, body: { applied: false, erased: false } })),
       webLink: vi.fn(),
       walletLink: vi.fn(),
+      activate: vi.fn(),
     };
     await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
     expect(store.row?.lastErrorCode).toBe("STALE_VERSION");
@@ -324,10 +339,41 @@ describe("worker: ritiro in volo e applied:false", () => {
       erase: vi.fn(),
       webLink: vi.fn(),
       walletLink: vi.fn(),
+      activate: vi.fn(),
     };
     await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
     expect(store.row?.lastErrorCode).toBe("STALE_VERSION");
     expect(store.row?.dirtyAt).not.toBeNull();
     expect(store.row?.sourceVersion).toBe(99);
+  });
+
+  it("on-demand: target richiesto senza pass usa /activate, mai /sync di creazione", async () => {
+    vi.stubEnv("LCS_PASS_ON_DEMAND_ENABLED", "true");
+    store.row = activeRow({
+      activationRequestedAt: new Date(),
+      lastSentPassId: null,
+      firstAttemptAt: null,
+      lastErrorCode: "timeout",
+    });
+    findUnique.mockImplementation(async () => store.row);
+    const { runPassSyncWorker } = await import("./worker");
+    const { resetOutboundRateLimitForTests } = await import("./outbound-limit");
+    resetOutboundRateLimitForTests();
+    const client = {
+      sync: vi.fn(),
+      status: vi.fn(),
+      erase: vi.fn(),
+      webLink: vi.fn(),
+      walletLink: vi.fn(),
+      activate: vi.fn(async () => ({
+        kind: "success" as const,
+        status: 200,
+        body: { applied: true, created: true, passId: "pass-od", status: "ACTIVE" },
+      })),
+    };
+    await runPassSyncWorker({ budgetMs: 5_000, client, source: "test" });
+    expect(client.activate).toHaveBeenCalledTimes(1);
+    expect(client.sync).not.toHaveBeenCalled();
+    expect(store.row?.lastSentPassId).toBe("pass-od");
   });
 });

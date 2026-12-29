@@ -35,7 +35,7 @@ OD-001 resta aperto finché i testi non sono firmati. La **struttura** delle sez
 
 Nuove informative: aggiungere riga in `LEGAL_CATALOG` + file markdown + (se serve) `publicPath`. Se deve comparire nel wizard, impostare `wizardStep: "privacy" | "liberatorie"`; altrimenti `null`. Non aggiungere colonne su `User`.
 
-Le **caselle** (T1, M1–M11, G2–G14, C1) non sono slug di documento: vivono in `ConsentChoice` (append-only) con il codice del file 08. Catalogo: `src/features/consents/domain/boxes.ts`. Elenco partner: `content/legal/partners.json` (vuoto = casella partner nascosta).
+Le **caselle** (T1, M1–M13, G2–G16, C1) non sono slug di documento: vivono in `ConsentChoice` (append-only) con il codice del file 08. Catalogo: `src/features/consents/domain/boxes.ts`. Elenco partner: `content/legal/partners.json` (vuoto = casella partner nascosta). M12/G15 (profilo pubblico) e M13/G16 (statistiche) sono visibili solo con `LCS_PUBLIC_PROFILE_CONSENT_ENABLED`; spente ⇒ `publicProfileAllowed` e `statsAllowed` restano false, non si inferiscono da G9/M7. Testi: placeholder fino a OD-057. Dettaglio S2S Lega: [`lcs-ecosystem.md`](lcs-ecosystem.md).
 
 ---
 
@@ -150,6 +150,8 @@ La prima transizione della registration a `APPROVED` invia `REGISTRATION_APPROVE
 Sezione prominente, passo proprio, testo strutturato in `media-release.md`. Tutti i contenuti sostanziali del documento restano `[INSERIRE …]`. Le caselle uso-per-uso sono nel form (codici M7–M11 / G9–G13). Nessun pre-check, nessun «accetta tutto».
 
 Il flag **pubblicabile** è calcolato: per i maggiorenni vale l’uso «canali del torneo»; per i minorenni servono l’autorizzazione `ENROLLMENT` del contatto principale, C1/`PUBLICATION` (o unico esercente) e, dai 14 anni, G14. Gli altri usi sono sotto-flag. Il hub non pubblica album: il flag serve a rosa, admin e a chi pubblica fuori da questo repository.
+
+Export verso LegaCalcioStudenti (flag spenti ⇒ nessun invio): allowlist senza email, CF, telefono, tutore. `displayName` mascherato se `publicProfileAllowed` è false (`lastName: null`). Import rosa (`import-ack`) non è profilo pubblico. OTP di collegamento account solo a `User.email` verificata, mai a `Guardian.email`. Adulti: `fullSurnameAllowed` sempre true in export; minori: G5.
 
 ---
 

@@ -125,6 +125,8 @@ describe("mappatura G* → M*", () => {
   it("proietta G2–G13 su M2–M11 senza scrivere M1 e senza spostare G5", () => {
     expect(GUARDIAN_TO_ADULT_BOX.G2).toBe("M2");
     expect(GUARDIAN_TO_ADULT_BOX.G13).toBe("M11");
+    expect(GUARDIAN_TO_ADULT_BOX.G15).toBe("M12");
+    expect(GUARDIAN_TO_ADULT_BOX.G16).toBe("M13");
     expect(GUARDIAN_TO_ADULT_BOX.G5).toBeUndefined();
     expect(ADULT_TO_GUARDIAN_BOX.M7).toBe("G9");
     const map = latestChoices(

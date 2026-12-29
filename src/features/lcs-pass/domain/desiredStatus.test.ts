@@ -37,6 +37,25 @@ describe("tabella stato → azione LCS Pass", () => {
     expect(computeDesiredStatus(base()).desiredStatus).toBe("ACTIVE");
   });
 
+  it("on-demand spento: APPROVED resta ACTIVE (flusso massivo)", () => {
+    const result = computeDesiredStatus(base({ onDemandEnabled: false }));
+    expect(result.desiredStatus).toBe("ACTIVE");
+    expect(result.leaveUnchanged).toBe(false);
+  });
+
+  it("on-demand acceso: APPROVED mai richiesto resta NONE", () => {
+    const result = computeDesiredStatus(base({ onDemandEnabled: true }));
+    expect(result.desiredStatus).toBe("NONE");
+    expect(result.leaveUnchanged).toBe(true);
+  });
+
+  it("on-demand acceso: dopo activate richiesto diventa ACTIVE", () => {
+    const result = computeDesiredStatus(
+      base({ onDemandEnabled: true, activationRequestedAt: now, firstAttemptAt: now, lastSentPassId: "pass-1" }),
+    );
+    expect(result.desiredStatus).toBe("ACTIVE");
+  });
+
   it("staff APPROVED senza certificato: ACTIVE", () => {
     expect(computeDesiredStatus(base({ storedStatus: "APPROVED" })).desiredStatus).toBe("ACTIVE");
   });

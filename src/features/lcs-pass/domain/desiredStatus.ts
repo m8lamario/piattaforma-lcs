@@ -31,6 +31,9 @@ export type DesiredStatusInput = {
   majorityReviewPending: boolean;
   displayNameMaskable: boolean;
   firstAttemptAt: Date | null;
+  lastSentPassId?: string | null;
+  activationRequestedAt?: Date | null;
+  onDemandEnabled?: boolean;
 };
 
 export type HoldDemotionInput = {
@@ -141,13 +144,27 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
   }
 
   if (status === "APPROVED" && input.userLifecycle === "ACTIVE") {
+    const neverRequested =
+      Boolean(input.onDemandEnabled) &&
+      input.firstAttemptAt == null &&
+      !input.lastSentPassId &&
+      !input.activationRequestedAt;
     if (privacyBlock) {
       return {
         desiredStatus: input.firstAttemptAt ? "ACTIVE" : "NONE",
         blockedReason: "PRIVACY",
         freezeDisplayName: Boolean(input.firstAttemptAt),
         skipBecauseNotStarted: false,
-        leaveUnchanged: false,
+        leaveUnchanged: neverRequested,
+      };
+    }
+    if (neverRequested) {
+      return {
+        desiredStatus: "NONE",
+        blockedReason: null,
+        freezeDisplayName: false,
+        skipBecauseNotStarted: false,
+        leaveUnchanged: true,
       };
     }
     return {

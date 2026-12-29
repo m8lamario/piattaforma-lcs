@@ -69,6 +69,9 @@ export type PassSyncTargetState = {
   lastSentVersion: number | null;
   lastSentPassId: string | null;
   firstAttemptAt: Date | null;
+  activationRequestedAt?: Date | null;
+  activationSource?: string | null;
+  onDemand?: boolean;
   attemptCount: number;
   nextAttemptAt: Date | null;
   lastErrorCode: string | null;

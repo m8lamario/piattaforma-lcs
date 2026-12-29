@@ -3,15 +3,21 @@ import { requireStaff } from "@/shared/authz/requireStaff";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatusChip } from "@/shared/ui/StatusChip";
 import { it } from "@/shared/i18n/it";
-import { lcsPassS2sReadEnabled, lcsPassSyncEnabled } from "@/features/lcs-pass/config";
+import { lcsPassOnDemandEnabled, lcsPassS2sReadEnabled, lcsPassSyncEnabled } from "@/features/lcs-pass/config";
+import { lcsEcosystemRetryEnabled, lcsLeagueEventsEnabled, lcsLeagueS2sWriteEnabled } from "@/features/lcs-ecosystem/config";
+import { prisma } from "@/shared/lib/prisma";
 import { listBlockedTargets, listPassEditions, previewEditionPass } from "@/features/lcs-pass/data/preview";
 import { loadMassHalt } from "@/features/lcs-pass/data/reconcile";
+import { loadRetryControl } from "@/features/lcs-ecosystem/data/retry";
 import {
+  activatePassAdminAction,
   confirmMassHaltAction,
   retryBlockedPassAction,
+  retryEcosystemOutboxAction,
   startEditionPassAction,
   stopEditionPassAction,
   syncNowPassAction,
+  unlinkLeagueAccountAdminAction,
 } from "@/features/lcs-pass/actions";
 import { CopyIdButton } from "@/features/lcs-pass/ui/CopyIdButton";
 import { formatRomeDateTime } from "@/features/lcs-pass/domain/endsAt";
@@ -28,16 +34,24 @@ import { PassAdminForm } from "@/features/lcs-pass/ui/PassAdminForm";
 type Props = { searchParams: Promise<{ editionId?: string; cursor?: string }> };
 
 export default async function AdminLcsPassPage({ searchParams }: Props) {
-  const [{ actor }, params, editions, halt] = await Promise.all([
+  const [{ actor }, params, editions, halt, retry, linkedCount] = await Promise.all([
     requireStaff("/admin/lcs-pass"),
     searchParams,
     listPassEditions(),
     loadMassHalt(),
+    loadRetryControl(),
+    prisma.leagueAccountLink.count({ where: { status: "LINKED" } }),
   ]);
   const editionId = params.editionId || editions[0]?.id || "";
   const preview = editionId ? await previewEditionPass({ editionId, cursor: params.cursor }) : null;
   const blocked = await listBlockedTargets(editionId || undefined);
   const selected = editions.find((row) => row.id === editionId) ?? editions[0] ?? null;
+  const onDemand = lcsPassOnDemandEnabled();
+  const pending = retry?.pendingCount ?? 0;
+  const dead = retry?.deadCount ?? 0;
+  const showRetry = lcsEcosystemRetryEnabled() || lcsLeagueEventsEnabled();
+  const showUnlink = lcsLeagueS2sWriteEnabled() || linkedCount > 0;
+  const showEcosystemAlert = showRetry && (pending > 0 || dead > 0 || Boolean(retry?.lastFailureAt));
 
   return (
     <AdminFrame path="/admin/lcs-pass" actor={actor}>
@@ -46,7 +60,25 @@ export default async function AdminLcsPassPage({ searchParams }: Props) {
         {it.lcsPassFlags}: {lcsPassSyncEnabled() ? it.lcsPassSyncOn : it.lcsPassSyncOff}
         {" · "}
         {lcsPassS2sReadEnabled() ? it.lcsPassReadOn : it.lcsPassReadOff}
+        {onDemand ? ` · ${it.lcsPassOnDemandOn}` : null}
       </p>
+      {showRetry ? (
+        <div className={fields.actions}>
+          <PassAdminForm action={retryEcosystemOutboxAction} idle={it.lcsPassRetryFailed} variant="secondary" />
+        </div>
+      ) : null}
+
+      {showEcosystemAlert ? (
+        <div className={styles.dangerCard}>
+          <p>
+            {it.lcsPassEcosystemAlert
+              .replace("{pending}", String(pending))
+              .replace("{dead}", String(dead))
+              .replace("{lastSuccess}", retry?.lastSuccessAt ? retry.lastSuccessAt.toISOString() : "—")}
+          </p>
+          <PassAdminForm action={retryEcosystemOutboxAction} idle={it.lcsPassRetryFailed} variant="danger" />
+        </div>
+      ) : null}
 
       {halt?.massHaltAt && !halt.confirmedAt ? (
         <div className={styles.dangerCard}>
@@ -116,9 +148,21 @@ export default async function AdminLcsPassPage({ searchParams }: Props) {
             {selected.passSyncStartedAt ? (
               <PassAdminForm action={stopEditionPassAction} editionId={selected.id} idle={it.lcsPassStop} variant="danger" />
             ) : (
-              <PassAdminForm action={startEditionPassAction} editionId={selected.id} idle={it.lcsPassStart} />
+              <PassAdminForm
+                action={startEditionPassAction}
+                editionId={selected.id}
+                idle={onDemand ? it.lcsPassStartOnDemand : it.lcsPassStart}
+              />
             )}
             <PassAdminForm action={syncNowPassAction} editionId={selected.id} idle={it.lcsPassSyncNow} variant="secondary" />
+            {onDemand ? (
+              <PassAdminForm
+                action={activatePassAdminAction}
+                askRegistrationId
+                idle={it.lcsPassActivatePerson}
+                variant="secondary"
+              />
+            ) : null}
           </div>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
@@ -146,6 +190,14 @@ export default async function AdminLcsPassPage({ searchParams }: Props) {
                         : row.alreadyQueued
                           ? it.lcsPassQueued
                           : "—"}
+                      {onDemand && row.desiredStatus === "NONE" && !row.blockedReason ? (
+                        <PassAdminForm
+                          action={activatePassAdminAction}
+                          registrationId={row.registrationId}
+                          idle={it.lcsPassActivatePerson}
+                          variant="secondary"
+                        />
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -157,6 +209,13 @@ export default async function AdminLcsPassPage({ searchParams }: Props) {
               <a href={`/admin/lcs-pass?editionId=${selected.id}&cursor=${preview.nextCursor}`}>{it.lcsPassNextPage}</a>
             </p>
           ) : null}
+        </section>
+      ) : null}
+
+      {showUnlink ? (
+        <section>
+          <h2 className={styles.sectionTitle}>{it.lcsPassUnlinkLeague}</h2>
+          <PassAdminForm action={unlinkLeagueAccountAdminAction} askUnlink idle={it.lcsPassUnlinkLeague} variant="danger" />
         </section>
       ) : null}
 

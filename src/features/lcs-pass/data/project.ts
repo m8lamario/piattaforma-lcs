@@ -2,6 +2,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { loadRegistrationWorkspace, type PlayerWorkspace } from "@/features/registrations/data/workspace";
 import { buildDisplayName } from "../domain/displayName";
 import { computeDesiredStatus, keepRevokedOverSuspended, shouldHoldDemotion } from "../domain/desiredStatus";
+import { lcsPassOnDemandEnabled } from "../config";
 import type { PassCanonicalKey, PassCategory, PassDesiredStatus, PassSyncTargetState, QueuedSyncPayload } from "../domain/types";
 import {
   findTarget,
@@ -35,6 +36,8 @@ export function projectWorkspaceDesired(input: {
   workspace: PlayerWorkspace;
   firstAttemptAt: Date | null;
   lastSentStatus?: PassDesiredStatus | null;
+  lastSentPassId?: string | null;
+  activationRequestedAt?: Date | null;
   previousStatus: PassDesiredStatus | null;
   now?: Date;
 }) {
@@ -52,6 +55,9 @@ export function projectWorkspaceDesired(input: {
     majorityReviewPending: workspace.majorityState === "majority_review_pending",
     displayNameMaskable: Boolean(displayName),
     firstAttemptAt: input.firstAttemptAt,
+    lastSentPassId: input.lastSentPassId ?? null,
+    activationRequestedAt: input.activationRequestedAt ?? null,
+    onDemandEnabled: lcsPassOnDemandEnabled(),
   });
   return {
     ...computed,
@@ -83,11 +89,14 @@ async function applyWorkspaceOnce(workspace: PlayerWorkspace, now?: Date) {
     workspace,
     firstAttemptAt: existing?.firstAttemptAt ?? null,
     lastSentStatus: existing?.lastSentStatus ?? null,
+    lastSentPassId: existing?.lastSentPassId ?? null,
+    activationRequestedAt: existing?.activationRequestedAt ?? null,
     previousStatus: existing?.lastSentStatus ?? existing?.desiredStatus ?? null,
     now,
   });
   if (computed.skipBecauseNotStarted) return null;
   if (computed.leaveUnchanged && existing) return existing;
+  if (computed.leaveUnchanged && !existing && computed.desiredStatus === "NONE") return null;
   const payload = computed.freezeDisplayName
     ? existing?.queuedPayload ?? payloadFromWorkspace(workspace)
     : payloadFromWorkspace(workspace);

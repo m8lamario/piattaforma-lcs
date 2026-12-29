@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/lib/prisma";
-import { LCS_PASS_PREVIEW_PAGE_SIZE } from "../config";
+import { LCS_PASS_PREVIEW_PAGE_SIZE, lcsPassOnDemandEnabled } from "../config";
 import { buildDisplayName } from "../domain/displayName";
 import { computeDesiredStatus } from "../domain/desiredStatus";
 import { loadRegistrationWorkspace } from "@/features/registrations/data/workspace";
@@ -62,6 +62,9 @@ export async function previewEditionPass(input: { editionId: string; cursor?: st
       majorityReviewPending: workspace.majorityState === "majority_review_pending",
       displayNameMaskable: Boolean(displayName),
       firstAttemptAt: existing?.firstAttemptAt ?? null,
+      lastSentPassId: existing?.lastSentPassId ?? null,
+      activationRequestedAt: existing?.activationRequestedAt ?? null,
+      onDemandEnabled: lcsPassOnDemandEnabled(),
     });
     rows.push({
       registrationId: workspace.registration.id,

@@ -186,6 +186,7 @@ describe.skipIf(!hasLocalDatabase)("lease SQL allineato a blockStopsSend", () =>
         })),
         webLink: vi.fn(),
         walletLink: vi.fn(),
+        activate: vi.fn(),
       };
       await runPassSyncWorker({ budgetMs: 8_000, client: passClient, source: "lease-db" });
       const afterErase = await prisma.passSyncTarget.findUnique({ where: { id: erased.id } });

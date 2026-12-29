@@ -622,6 +622,14 @@ export async function executeSchoolMerge(input: {
     return { ok: false as const, reason: "transaction_failed" as const, step: failure.step, detail: failure.detail };
   }
 
+  try {
+    const { hookTeamPassSync, hookSchoolPassSync } = await import("@/features/lcs-pass/data/hooks");
+    await hookTeamPassSync(inspected.targetTeam.id);
+    await hookSchoolPassSync(draft.targetSchoolId);
+  } catch {
+    /* retry orario */
+  }
+
   await writeAuditLog({
     actorUserId: input.actorUserId ?? null,
     actorKind: input.actorUserId ? "USER" : "SYSTEM",

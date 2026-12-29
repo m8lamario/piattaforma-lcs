@@ -181,6 +181,44 @@ export function createFakeLcsPassServer(input?: {
       return;
     }
 
+    if (url.pathname === "/api/v1/passes/activate") {
+      const forced = process.env.LCS_PASS_FAKE_ACTIVATE_ERROR;
+      const forcedStatus = Number.parseInt(process.env.LCS_PASS_FAKE_ACTIVATE_STATUS ?? "", 10);
+      if (forced) {
+        json(res, Number.isFinite(forcedStatus) ? forcedStatus : 404, { error: { code: forced } });
+        return;
+      }
+      if (existing) {
+        json(res, 200, {
+          applied: true,
+          created: false,
+          passId: existing.passId,
+          opaqueId: existing.passId,
+          status: existing.status,
+        });
+        return;
+      }
+      const snapshotVersion = typeof parsed.sourceVersion === "number" ? parsed.sourceVersion : 1;
+      seq += 1;
+      const passId = `fake-pass-${seq}`;
+      state.passes.set(key, {
+        passId,
+        key,
+        sourceVersion: snapshotVersion,
+        status: "ACTIVE",
+        body: parsed,
+      });
+      json(res, 200, {
+        applied: true,
+        created: true,
+        passId,
+        opaqueId: passId,
+        status: "ACTIVE",
+        sourceVersion: snapshotVersion,
+      });
+      return;
+    }
+
     json(res, 404, { error: { code: "PASS_NOT_FOUND" } });
   });
 

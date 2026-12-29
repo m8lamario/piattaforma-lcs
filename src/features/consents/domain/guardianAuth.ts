@@ -6,6 +6,7 @@ import {
   type ConsentBoxCode,
   type G3Value,
 } from "@/features/consents/domain/boxes";
+import { lcsPublicProfileConsentEnabled } from "@/features/lcs-ecosystem/config";
 
 export const GUARDIAN_LINK_PURPOSES = ["AUTHORIZE", "REVOKE", "PUBLICATION"] as const;
 export type GuardianLinkPurpose = (typeof GUARDIAN_LINK_PURPOSES)[number];
@@ -75,16 +76,30 @@ export function enrollmentBoxCodes(
     ...(partnersPublished ? (["G7"] as const) : []),
     "G8",
     ...MEDIA_USE_CODES.minor,
+    ...(lcsPublicProfileConsentEnabled() ? (["G15", "G16"] as const) : []),
   ];
   return category === "STAFF" ? boxes.filter((code) => !isHealthConsent(code)) : boxes;
 }
 
 export function publicationBoxCodes(partnersPublished: boolean): ConsentBoxCode[] {
-  return ["C1", "G5", ...(partnersPublished ? (["G7"] as const) : []), ...MEDIA_USE_CODES.minor];
+  return [
+    "C1",
+    "G5",
+    ...(partnersPublished ? (["G7"] as const) : []),
+    ...MEDIA_USE_CODES.minor,
+    ...(lcsPublicProfileConsentEnabled() ? (["G15", "G16"] as const) : []),
+  ];
 }
 
 export function revokeBoxCodes(partnersPublished: boolean): ConsentBoxCode[] {
-  return ["G5", "G6", ...(partnersPublished ? (["G7"] as const) : []), "G8", ...MEDIA_USE_CODES.minor];
+  return [
+    "G5",
+    "G6",
+    ...(partnersPublished ? (["G7"] as const) : []),
+    "G8",
+    ...MEDIA_USE_CODES.minor,
+    ...(lcsPublicProfileConsentEnabled() ? (["G15", "G16"] as const) : []),
+  ];
 }
 
 export function isOpenAuthorizationStatus(status: string) {

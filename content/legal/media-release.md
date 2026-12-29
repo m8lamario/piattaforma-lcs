@@ -37,6 +37,8 @@ Autorizzo ESL a pubblicare foto e video in cui compaio, con il mio nome, per:
 - **Contenuti con sponsor** — contenuti sul torneo realizzati insieme agli sponsor e ai partner (es. post co-firmati, premiazioni).
 - **Stampa** — invio a giornali, TV e siti di informazione per la cronaca del torneo.
 - **Interviste** — interviste audio e video in cui compaio.
+- **[INSERIRE CLAUSOLA M12 PROFILO PUBBLICO]** — visibile solo con `LCS_PUBLIC_PROFILE_CONSENT_ENABLED`. Testo legale da validare.
+- **[INSERIRE CLAUSOLA M13 STATISTICHE]** — visibile solo con `LCS_PUBLIC_PROFILE_CONSENT_ENABLED`. Testo legale da validare.
 
 Spuntando una casella confermi di aver letto la liberatoria completa. Puoi revocare ogni autorizzazione in qualsiasi momento dall’[area consensi](/area/consensi) o scrivendo a **privacy@legacalciostudenti.it**.
 
@@ -81,6 +83,8 @@ Autorizzo ESL a pubblicare foto e video in cui compare il/la partecipante, con i
 - **Contenuti con sponsor** — contenuti sul torneo realizzati insieme agli sponsor e ai partner (es. post co-firmati, premiazioni).
 - **Stampa** — invio a giornali, TV e siti di informazione per la cronaca del torneo.
 - **Interviste** — interviste audio e video.
+- **[INSERIRE CLAUSOLA G15 PROFILO PUBBLICO]** — visibile solo con `LCS_PUBLIC_PROFILE_CONSENT_ENABLED`. Testo legale da validare.
+- **[INSERIRE CLAUSOLA G16 STATISTICHE]** — visibile solo con `LCS_PUBLIC_PROFILE_CONSENT_ENABLED`. Testo legale da validare.
 - *(obbligatoria dai 14 anni per attivare le autorizzazioni)* **Accordo del minore** — Ho letto la liberatoria, so come verranno usate le mie foto e i miei video e sono d’accordo. Senza questa casella le autorizzazioni sopra non si attivano.
 
 Spuntando una casella confermate di aver letto la liberatoria completa. Le autorizzazioni diventano attive dopo la conferma dell’altro genitore. Potete revocarle in qualsiasi momento dall’[area consensi](/area/consensi) o scrivendo a **privacy@legacalciostudenti.it**.

@@ -173,6 +173,11 @@ export function defaultEmailTemplates(): Record<EmailTemplateKey, EmailTemplateS
       subject: it.emailManualSubject,
       textBody: it.emailManualText,
     },
+    LEAGUE_LINK_OTP: {
+      key: "LEAGUE_LINK_OTP",
+      subject: it.emailLeagueLinkOtpSubject,
+      textBody: it.emailLeagueLinkOtpText,
+    },
   };
 }
 

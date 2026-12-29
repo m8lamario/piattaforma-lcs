@@ -59,6 +59,33 @@ enum PassSyncDesiredStatus {
   ERASED
 }
 
+enum EcosystemServiceId {
+  LEGA_CALCIO_STUDENTI
+}
+
+enum EcosystemRecipientReason {
+  ROSTER_IMPORTED
+  ACCOUNT_LINKED
+}
+
+enum EcosystemOutboxStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  DEAD
+}
+
+enum LeagueLinkStatus {
+  PENDING_OTP
+  LINKED
+  REVOKED
+}
+
+enum LeagueOtpPurpose {
+  ACCOUNT_LINK
+}
+
 enum RegistrationStatus {
   INVITED
   ACCOUNT_CREATED
@@ -273,6 +300,7 @@ model User {
   lifecycleStatus  UserLifecycleStatus @default(ACTIVE)
   deletedAt        DateTime?
   anonymizedAt     DateTime?
+  ecosystemVersion Int                 @default(1)
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
 
@@ -786,12 +814,13 @@ model Registration {
   playerProfileId String
   teamId          String
   editionId       String
-  category        ParticipantCategory @default(PLAYER)
-  status          RegistrationStatus  @default(INVITED)
-  submittedAt     DateTime?
-  reviewedAt      DateTime?
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  category          ParticipantCategory @default(PLAYER)
+  status            RegistrationStatus  @default(INVITED)
+  ecosystemVersion  Int                 @default(1)
+  submittedAt       DateTime?
+  reviewedAt        DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
   playerProfile  PlayerProfile   @relation(fields: [playerProfileId], references: [id], onDelete: Cascade)
   team           Team            @relation(fields: [teamId, editionId], references: [id, editionId], onDelete: Restrict, onUpdate: Restrict)
@@ -1536,6 +1565,9 @@ model PassSyncTarget {
   explicitEvent       Boolean               @default(false)
   pendingDesiredStatus PassSyncDesiredStatus?
   pendingAt           DateTime?
+  activationRequestedAt DateTime?
+  activationSource    String?
+  onDemand            Boolean               @default(false)
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 
@@ -1574,4 +1606,126 @@ model LcsPassSyncControl {
   reconcilePendingCount        Int       @default(0)
   pendingApplyAt               DateTime?
   updatedAt                    DateTime  @updatedAt
+}
+
+/// Ledger «Lega ha già la persona». Senza FK verso User/Registration (sopravvive a erase).
+model EcosystemRecipient {
+  id              String                    @id @default(cuid())
+  service         EcosystemServiceId
+  externalUserId  String
+  editionId       String
+  category        ParticipantCategory
+  registrationId  String
+  reason          EcosystemRecipientReason
+  sourceVersion   Int                       @default(1)
+  importedAt      DateTime?
+  linkedAt        DateTime?
+  unackedAt       DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  @@unique([service, externalUserId, editionId, category])
+  @@index([service, editionId])
+  @@index([externalUserId])
+  @@index([registrationId])
+}
+
+/// Invii event-driven verso Lega (mai LCS Pass). Un evento per riga, un POST per riga.
+model EcosystemOutbox {
+  id              String                 @id @default(cuid())
+  service         EcosystemServiceId
+  type            String
+  externalUserId  String
+  editionId       String?
+  category        ParticipantCategory?
+  registrationId  String?
+  sourceVersion   Int
+  idempotencyKey  String                 @unique
+  payload         Json
+  status          EcosystemOutboxStatus  @default(PENDING)
+  attemptCount    Int                    @default(0)
+  nextAttemptAt   DateTime?
+  lastErrorCode   String?
+  leaseUntil      DateTime?
+  leaseOwner      String?
+  createdAt       DateTime               @default(now())
+  sentAt          DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([service, externalUserId])
+  @@index([leaseUntil])
+}
+
+model LeagueAccountLink {
+  id              String           @id @default(cuid())
+  externalUserId  String
+  leagueAccountId String
+  editionId       String?
+  status          LeagueLinkStatus
+  linkedAt        DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([externalUserId])
+  @@index([leagueAccountId])
+  @@index([status])
+  // Unique parziali SQL: (externalUserId) WHERE status='LINKED'; (leagueAccountId) WHERE status='LINKED'.
+}
+
+model LeagueLinkOtp {
+  id              String           @id @default(cuid())
+  challengeId     String           @unique
+  externalUserId  String
+  registrationId  String
+  leagueAccountId String
+  purpose         LeagueOtpPurpose @default(ACCOUNT_LINK)
+  codeHash        String
+  expiresAt       DateTime
+  attempts        Int              @default(0)
+  maxAttempts     Int              @default(5)
+  consumedAt      DateTime?
+  invalidatedAt   DateTime?
+  createdAt       DateTime         @default(now())
+
+  @@index([externalUserId, createdAt])
+  @@index([expiresAt])
+  @@index([leagueAccountId, createdAt])
+  @@index([registrationId, createdAt])
+}
+
+model LeagueInboundNonce {
+  id        String   @id @default(cuid())
+  nonce     String
+  serviceId String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([serviceId, nonce])
+  @@index([expiresAt])
+}
+
+model LeagueInboundIdempotency {
+  id             String   @id @default(cuid())
+  serviceId      String
+  idempotencyKey String
+  requestHash    String
+  responseCode   Int
+  responseBody   Json
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([serviceId, idempotencyKey])
+  @@index([expiresAt])
+}
+
+model EcosystemRetryControl {
+  id            String    @id @default("global")
+  lastSuccessAt DateTime?
+  lastFailureAt DateTime?
+  pendingCount  Int       @default(0)
+  deadCount     Int       @default(0)
+  alertedAt     DateTime?
+  updatedAt     DateTime  @updatedAt
 }

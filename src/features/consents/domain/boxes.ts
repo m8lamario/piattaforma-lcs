@@ -1,3 +1,5 @@
+import { lcsPublicProfileConsentEnabled } from "@/features/lcs-ecosystem/config";
+
 export const CONSENT_BOX_CODES = [
   "T1",
   "M1",
@@ -11,6 +13,8 @@ export const CONSENT_BOX_CODES = [
   "M9",
   "M10",
   "M11",
+  "M12",
+  "M13",
   "G1",
   "G2",
   "G3",
@@ -25,6 +29,8 @@ export const CONSENT_BOX_CODES = [
   "G12",
   "G13",
   "G14",
+  "G15",
+  "G16",
   "C1",
 ] as const;
 
@@ -57,6 +63,8 @@ export const CONSENT_BOXES: ConsentBoxDef[] = [
   { code: "M9", path: "adult", kind: "optional", step: "liberatorie", labelKey: "boxM9" },
   { code: "M10", path: "adult", kind: "optional", step: "liberatorie", labelKey: "boxM10" },
   { code: "M11", path: "adult", kind: "optional", step: "liberatorie", labelKey: "boxM11" },
+  { code: "M12", path: "adult", kind: "optional", step: "liberatorie", labelKey: "boxM12" },
+  { code: "M13", path: "adult", kind: "optional", step: "liberatorie", labelKey: "boxM13" },
   { code: "G1", path: "minor", kind: "required", step: "guardian", labelKey: "boxG1" },
   { code: "G2", path: "minor", kind: "required", step: "privacy", labelKey: "boxG2" },
   { code: "G3", path: "minor", kind: "required", step: "tutore", labelKey: "boxG3" },
@@ -71,6 +79,8 @@ export const CONSENT_BOXES: ConsentBoxDef[] = [
   { code: "G12", path: "minor", kind: "optional", step: "liberatorie", labelKey: "boxG12" },
   { code: "G13", path: "minor", kind: "optional", step: "liberatorie", labelKey: "boxG13" },
   { code: "G14", path: "minor", kind: "optional", step: "liberatorie", labelKey: "boxG14" },
+  { code: "G15", path: "minor", kind: "optional", step: "guardian", labelKey: "boxG15" },
+  { code: "G16", path: "minor", kind: "optional", step: "guardian", labelKey: "boxG16" },
   { code: "C1", path: "minor", kind: "confirmation", step: "email", labelKey: "boxC1" },
 ];
 
@@ -99,16 +109,20 @@ export function isConsentBoxCode(value: string): value is ConsentBoxCode {
   return CONSENT_BOXES.some((box) => box.code === value);
 }
 
+const PUBLIC_PROFILE_BOX_CODES: ConsentBoxCode[] = ["M12", "M13", "G15", "G16"];
+
 export function boxesFor(input: {
   isMinor: boolean;
   step?: ConsentBoxStep;
   partnersPublished?: boolean;
 }) {
+  const publicEnabled = lcsPublicProfileConsentEnabled();
   return CONSENT_BOXES.filter((box) => {
     if (box.path === "adult" && input.isMinor) return false;
     if (box.path === "minor" && !input.isMinor) return false;
     if (input.step && box.step !== input.step) return false;
     if (box.partnersOnly && !input.partnersPublished) return false;
+    if (PUBLIC_PROFILE_BOX_CODES.includes(box.code) && !publicEnabled) return false;
     return true;
   });
 }
@@ -200,7 +214,14 @@ export function isBoxActive(
 ) {
   const gated =
     isGatedMinorMediaCode(code) ||
-    (input.pendingReview && (code === "M7" || code === "M8" || code === "M9" || code === "M10" || code === "M11"));
+    (input.pendingReview &&
+      (code === "M7" ||
+        code === "M8" ||
+        code === "M9" ||
+        code === "M10" ||
+        code === "M11" ||
+        code === "M12" ||
+        code === "M13"));
   if (
     (input.isMinor || input.pendingReview) &&
     input.publicationAuthorizationStatus === "REVOKED" &&
@@ -220,7 +241,7 @@ export function isBoxActive(
   return true;
 }
 
-export const MINOR_MEDIA_GATE_CODES: ConsentBoxCode[] = ["G5", "G9", "G10", "G11", "G12", "G13"];
+export const MINOR_MEDIA_GATE_CODES: ConsentBoxCode[] = ["G5", "G9", "G10", "G11", "G12", "G13", "G15", "G16"];
 
 export function isGatedMinorMediaCode(code: string): code is ConsentBoxCode {
   return MINOR_MEDIA_GATE_CODES.includes(code as ConsentBoxCode);

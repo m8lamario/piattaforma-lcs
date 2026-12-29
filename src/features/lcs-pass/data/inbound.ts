@@ -1,9 +1,10 @@
 import { prisma } from "@/shared/lib/prisma";
-import { lcsPassS2sReadEnabled } from "../config";
+import { lcsPassOnDemandEnabled, lcsPassS2sReadEnabled } from "../config";
 import { LCS_PASS_SEARCH_BUDGET_MS, LCS_PASS_SEARCH_DEFAULT_LIMIT, LCS_PASS_SEARCH_MAX_LIMIT } from "../config";
-import type { AuthorizedPassSnapshot, EligibleMember, PassCategory } from "../domain/types";
+import type { AuthorizedPassSnapshot, EligibleMember, PassCategory, QueuedSyncPayload } from "../domain/types";
 import { buildDisplayName } from "../domain/displayName";
-import { loadRegistrationWorkspace } from "@/features/registrations/data/workspace";
+import { fingerprintOf } from "../domain/fingerprint";
+import { loadRegistrationWorkspace, type PlayerWorkspace } from "@/features/registrations/data/workspace";
 import { applyWorkspaceToTarget, editionLabelOf, isEditionPassReady, payloadFromWorkspace } from "./project";
 import { findTarget, keepSnapshotQueued } from "./targets";
 import { nextSourceVersion } from "./sequence";
@@ -64,6 +65,16 @@ export async function getPassSnapshot(input: {
       : { ok: false, status: 409, code: "EDITION_ENDS_AT_MISSING" };
   }
 
+  if (lcsPassOnDemandEnabled()) {
+    return getOnDemandSnapshot({
+      externalUserId: input.externalUserId,
+      editionId: input.editionId,
+      category,
+      registrationId: registration.id,
+      workspace,
+    });
+  }
+
   const target = await applyWorkspaceToTarget({ workspace });
   if (!target || target.desiredStatus !== "ACTIVE" || target.blockedReason) {
     return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
@@ -103,6 +114,94 @@ export async function getPassSnapshot(input: {
       eslMemberId: payload.eslMemberId,
       sourceRegistrationId: payload.sourceRegistrationId,
       sourceVersion,
+    },
+  };
+}
+
+async function getOnDemandSnapshot(input: {
+  externalUserId: string;
+  editionId: string;
+  category: PassCategory;
+  registrationId: string;
+  workspace: PlayerWorkspace;
+}): Promise<SnapshotResult> {
+  if (input.workspace.user.lifecycleStatus !== "ACTIVE") {
+    return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+  }
+  if (input.workspace.registration.status !== "APPROVED") {
+    return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+  }
+  const payload = payloadFromWorkspace(input.workspace);
+  if (!payload) return { ok: false, status: 404, code: "SNAPSHOT_NOT_ELIGIBLE" };
+
+  const key = {
+    externalUserId: input.externalUserId,
+    editionId: input.editionId,
+    category: input.category,
+  };
+  const existing = await findTarget(key);
+  const now = new Date();
+  const fingerprint = fingerprintOf({ desiredStatus: existing?.desiredStatus ?? "NONE", payload, blockedReason: null });
+  let sourceVersion = existing?.sourceVersion ?? 0;
+  let versionedAt = existing?.versionedAt ?? now;
+  if (!existing || existing.sourceVersion < 1) {
+    sourceVersion = await nextSourceVersion();
+    versionedAt = now;
+  } else if (existing.fingerprint !== fingerprint) {
+    sourceVersion = await nextSourceVersion();
+    versionedAt = now;
+  }
+
+  const queuedPayload = payload as QueuedSyncPayload;
+  const row = await prisma.passSyncTarget.upsert({
+    where: { externalUserId_editionId_category: key },
+    create: {
+      ...key,
+      desiredStatus: "NONE",
+      fingerprint,
+      sourceVersion,
+      versionedAt,
+      queuedPayload: queuedPayload as object,
+      onDemand: true,
+      activationRequestedAt: now,
+      activationSource: "LCS_PASS_SNAPSHOT",
+    },
+    update: {
+      fingerprint,
+      sourceVersion,
+      versionedAt,
+      queuedPayload: queuedPayload as object,
+      onDemand: true,
+      activationRequestedAt: existing?.activationRequestedAt ?? now,
+      activationSource: existing?.activationSource ?? "LCS_PASS_SNAPSHOT",
+    },
+  });
+
+  await writeAuditLog({
+    actorKind: "SYSTEM",
+    action: "LCS_PASS_SNAPSHOT",
+    entityType: "PassSyncTarget",
+    entityId: row.id,
+    metadata: { editionId: input.editionId, category: input.category },
+  }).catch(() => undefined);
+
+  return {
+    ok: true,
+    body: {
+      externalUserId: input.externalUserId,
+      editionId: input.editionId,
+      category: input.category,
+      displayName: payload.displayName,
+      teamName: payload.teamName,
+      schoolName: payload.schoolName,
+      editionLabel: payload.editionLabel,
+      editionEndsAt: payload.editionEndsAt,
+      sourceUpdatedAt: row.versionedAt.toISOString(),
+      eligibility: "APPROVED",
+      userLifecycle: "ACTIVE",
+      eslMemberId: payload.eslMemberId,
+      sourceRegistrationId: payload.sourceRegistrationId,
+      sourceVersion: row.sourceVersion,
     },
   };
 }

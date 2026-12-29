@@ -18,6 +18,7 @@ export type RepresentativeOwnRegistration = {
 export type RepresentativePassCta = {
   registrationId: string;
   walletPreferred?: boolean;
+  mode?: "open" | "activate";
 };
 
 export function toRepresentativeOwnRegistration(workspace: PlayerWorkspace): RepresentativeOwnRegistration {
