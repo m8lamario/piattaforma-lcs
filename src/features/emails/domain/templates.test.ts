@@ -202,6 +202,7 @@ describe("template email", () => {
       COMUNICAZIONE_GENERALE: { title: "Avviso", body: "Testo operativo", areaUrl: "https://hub.test/area" },
       MANUAL: { title: "Avviso", body: "Testo operativo", link: "https://hub.test/area" },
       LEAGUE_LINK_OTP: { codice: "123456", scadenza: "10 minuti" },
+      LEONESSA_LINK_OTP: { codice: "123456", scadenza: "10 minuti" },
     };
 
     for (const key of EMAIL_TEMPLATE_KEYS) {

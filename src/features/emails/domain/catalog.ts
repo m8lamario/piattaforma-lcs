@@ -33,6 +33,7 @@ export const EMAIL_TEMPLATE_KEYS = [
   "COMUNICAZIONE_GENERALE",
   "MANUAL",
   "LEAGUE_LINK_OTP",
+  "LEONESSA_LINK_OTP",
 ] as const;
 
 export type EmailTemplateKey = (typeof EMAIL_TEMPLATE_KEYS)[number];

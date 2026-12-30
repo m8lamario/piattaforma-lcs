@@ -317,7 +317,8 @@ export async function runPassSyncAfterFlush() {
 
 export async function runPassSyncCron() {
   await purgeExpiredInboundNonces();
-  const { reconcilePassSync } = await import("./reconcile");
+  const { reconcilePassSync, realignOnDemandSnapshotTargets } = await import("./reconcile");
+  await realignOnDemandSnapshotTargets({ limit: 50 }).catch(() => undefined);
   const reconBudget = Math.min(20_000, LCS_PASS_CRON_BUDGET_MS);
   const recon = await reconcilePassSync({ budgetMs: reconBudget });
   const remaining = Math.max(5_000, LCS_PASS_CRON_BUDGET_MS - reconBudget);

@@ -5,6 +5,7 @@ import {
   buildUserEnvelope,
   editionIdempotencyKey,
   eventPriority,
+  leonessaUserIdempotencyKey,
   nextOutboxAttemptAt,
   userIdempotencyKey,
   type EcosystemEventType,
@@ -117,6 +118,61 @@ export async function enqueueUserEvent(input: {
     sourceVersion: input.sourceVersion,
     data: input.data,
   });
+  return client.ecosystemOutbox.update({
+    where: { id: created.id },
+    data: { payload: envelope as Prisma.InputJsonValue },
+  });
+}
+
+export type LeonessaOutboxEnvelope = {
+  eventId: string;
+  type: UserEventType;
+  occurredAt: string;
+  externalUserId: string;
+  leonessaUserId: string;
+  sourceVersion: number;
+};
+
+/** Accoda sempre (anche a flag spenti). L'invio dipende da LCS_LEONESSA_EVENTS_ENABLED. */
+export async function enqueueLeonessaUserEvent(input: {
+  externalUserId: string;
+  leonessaUserId: string;
+  type: UserEventType;
+  sourceVersion: number;
+  client?: OutboxClient;
+}) {
+  const client = input.client ?? prisma;
+  const idempotencyKey = leonessaUserIdempotencyKey({
+    type: input.type,
+    externalUserId: input.externalUserId,
+    leonessaUserId: input.leonessaUserId,
+    sourceVersion: input.sourceVersion,
+  });
+  const existing = await client.ecosystemOutbox.findUnique({ where: { idempotencyKey } });
+  if (existing) return existing;
+  const created = await client.ecosystemOutbox.create({
+    data: {
+      service: "LEONESSA_APP",
+      type: input.type,
+      externalUserId: input.externalUserId,
+      editionId: null,
+      category: null,
+      registrationId: null,
+      sourceVersion: input.sourceVersion,
+      idempotencyKey,
+      payload: {},
+      status: "PENDING",
+      nextAttemptAt: new Date(),
+    },
+  });
+  const envelope: LeonessaOutboxEnvelope = {
+    eventId: created.id,
+    type: input.type,
+    occurredAt: created.createdAt.toISOString(),
+    externalUserId: input.externalUserId,
+    leonessaUserId: input.leonessaUserId,
+    sourceVersion: input.sourceVersion,
+  };
   return client.ecosystemOutbox.update({
     where: { id: created.id },
     data: { payload: envelope as Prisma.InputJsonValue },

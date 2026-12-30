@@ -16,12 +16,22 @@ import {
 import { createLcsPassClient, outboundReady, type LcsPassClient } from "./client";
 import { acquireActivationRetryTargets, releaseLease } from "./lease";
 
+const REVOKE_LIKE = new Set(["REVOKED", "SUSPENDED", "EXPIRED", "ERASED"]);
+
+function isActivateWritableStatus(desiredStatus: string) {
+  return desiredStatus === "ACTIVE" || desiredStatus === "NONE";
+}
+
 export async function persistActivateOutcome(input: {
   targetId: string;
   classification: ReturnType<typeof classifyActivateOutcome>;
   now: Date;
+  sentVersion: number;
 }) {
-  const { classification, targetId, now } = input;
+  const { classification, targetId, now, sentVersion } = input;
+  const existing = await prisma.passSyncTarget.findUnique({ where: { id: targetId } });
+  if (!existing) return;
+
   if (classification.kind === "success") {
     const returnedStatus = classification.status;
     const active = isActivePassStatus(returnedStatus);
@@ -33,25 +43,47 @@ export async function persistActivateOutcome(input: {
       returnedStatus === "ERASED"
         ? returnedStatus
         : "NONE";
-    await prisma.passSyncTarget.update({
+    const versionUnchanged = existing.sourceVersion === sentVersion;
+    const writable = isActivateWritableStatus(existing.desiredStatus);
+    if (versionUnchanged && writable) {
+      const createdFields =
+        classification.created === true
+          ? { lastSentVersion: sentVersion, lastSentFingerprint: existing.fingerprint }
+          : {};
+      const aligned = await prisma.passSyncTarget.updateMany({
+        where: { id: targetId, sourceVersion: sentVersion, desiredStatus: { in: ["ACTIVE", "NONE"] } },
+        data: {
+          lastSentPassId: classification.passId,
+          lastSentStatus,
+          lastSentAt: now,
+          firstAttemptAt: existing.firstAttemptAt ?? now,
+          lastErrorCode: active ? null : returnedStatus,
+          dirtyAt: active ? null : now,
+          desiredStatus: active ? "ACTIVE" : lastSentStatus === "NONE" ? "NONE" : lastSentStatus,
+          leaseUntil: null,
+          leaseOwner: null,
+          ...createdFields,
+        },
+      });
+      if (aligned.count > 0) return;
+    }
+    await prisma.passSyncTarget.updateMany({
       where: { id: targetId },
       data: {
         lastSentPassId: classification.passId,
         lastSentStatus,
         lastSentAt: now,
-        firstAttemptAt: now,
-        lastErrorCode: active ? null : returnedStatus,
-        dirtyAt: active ? null : now,
-        desiredStatus: active ? "ACTIVE" : lastSentStatus === "NONE" ? "NONE" : lastSentStatus,
+        ...(existing.firstAttemptAt ? {} : { firstAttemptAt: now }),
         leaseUntil: null,
         leaseOwner: null,
       },
     });
     return;
   }
+
   if (classification.kind === "definitive") {
-    await prisma.passSyncTarget.update({
-      where: { id: targetId },
+    const aligned = await prisma.passSyncTarget.updateMany({
+      where: { id: targetId, sourceVersion: sentVersion, desiredStatus: { in: ["ACTIVE", "NONE"] } },
       data: {
         lastErrorCode: classification.code,
         blockedReason: classification.blockedReason ?? undefined,
@@ -61,11 +93,18 @@ export async function persistActivateOutcome(input: {
         leaseOwner: null,
       },
     });
+    if (aligned.count === 0) {
+      await prisma.passSyncTarget.updateMany({
+        where: { id: targetId },
+        data: { leaseUntil: null, leaseOwner: null },
+      });
+    }
     if (classification.alert) logger.error("lcs_pass.activate_definitive", { code: classification.code });
     return;
   }
-  await prisma.passSyncTarget.update({
-    where: { id: targetId },
+
+  const aligned = await prisma.passSyncTarget.updateMany({
+    where: { id: targetId, sourceVersion: sentVersion },
     data: {
       lastErrorCode: classification.code,
       nextAttemptAt: classification.retryAt,
@@ -75,7 +114,25 @@ export async function persistActivateOutcome(input: {
       leaseOwner: null,
     },
   });
+  if (aligned.count === 0) {
+    await prisma.passSyncTarget.updateMany({
+      where: { id: targetId },
+      data: { leaseUntil: null, leaseOwner: null },
+    });
+  }
   if (classification.alert) logger.warn("lcs_pass.activate_retry", { code: classification.code });
+}
+
+function canRetryActivate(row: {
+  blockedReason: string | null;
+  pendingDesiredStatus: string | null;
+  desiredStatus: string;
+} | null) {
+  if (!row) return false;
+  if (row.blockedReason) return false;
+  if (row.pendingDesiredStatus) return false;
+  if (REVOKE_LIKE.has(row.desiredStatus)) return false;
+  return isActivateWritableStatus(row.desiredStatus);
 }
 
 export async function sendActivateForTarget(input: {
@@ -95,6 +152,7 @@ export async function sendActivateForTarget(input: {
     category: input.target.category,
     sourceVersion: input.target.sourceVersion,
   };
+  let sentVersion = input.target.sourceVersion;
   let outcome = await input.client.activate(
     body,
     activateIdempotencyKey(input.target.id, input.target.sourceVersion, 0),
@@ -102,14 +160,27 @@ export async function sendActivateForTarget(input: {
   let classification = classifyActivateOutcome({ outcome, now: input.now, attemptCount: 0 });
   if (classification.kind === "retry" && classification.immediate) {
     const refreshed = await prisma.passSyncTarget.findUnique({ where: { id: input.target.id } });
-    const version = refreshed?.sourceVersion ?? input.target.sourceVersion;
+    if (!canRetryActivate(refreshed)) {
+      await prisma.passSyncTarget.updateMany({
+        where: { id: input.target.id },
+        data: { leaseUntil: null, leaseOwner: null },
+      });
+      return classification;
+    }
+    const version = refreshed!.sourceVersion;
+    sentVersion = version;
     outcome = await input.client.activate(
       { ...body, sourceVersion: version },
       activateIdempotencyKey(input.target.id, version, 1),
     );
     classification = classifyActivateOutcome({ outcome, now: input.now, attemptCount: 1 });
   }
-  await persistActivateOutcome({ targetId: input.target.id, classification, now: input.now });
+  await persistActivateOutcome({
+    targetId: input.target.id,
+    classification,
+    now: input.now,
+    sentVersion,
+  });
   return classification;
 }
 

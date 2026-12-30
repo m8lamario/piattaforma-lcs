@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   computeDesiredStatus,
+  hasPassAttempt,
   keepRevokedOverSuspended,
+  neverAttemptedPass,
   shouldHoldDemotion,
   type DesiredStatusInput,
   type HoldDemotionInput,
@@ -54,6 +56,30 @@ describe("tabella stato → azione LCS Pass", () => {
       base({ onDemandEnabled: true, activationRequestedAt: now, firstAttemptAt: now, lastSentPassId: "pass-1" }),
     );
     expect(result.desiredStatus).toBe("ACTIVE");
+  });
+
+  it("hasPassAttempt: firstAttemptAt, activationRequestedAt o lastSentPassId", () => {
+    expect(hasPassAttempt({ firstAttemptAt: null })).toBe(false);
+    expect(hasPassAttempt({ firstAttemptAt: now })).toBe(true);
+    expect(hasPassAttempt({ firstAttemptAt: null, activationRequestedAt: now })).toBe(true);
+    expect(hasPassAttempt({ firstAttemptAt: null, lastSentPassId: "p1" })).toBe(true);
+  });
+
+  it("on-demand: solo activationRequestedAt o lastSentPassId conta come tentato", () => {
+    expect(
+      computeDesiredStatus(base({ onDemandEnabled: true, activationRequestedAt: now })).desiredStatus,
+    ).toBe("ACTIVE");
+    expect(computeDesiredStatus(base({ onDemandEnabled: true, lastSentPassId: "p1" })).desiredStatus).toBe("ACTIVE");
+    expect(
+      computeDesiredStatus(
+        base({
+          onDemandEnabled: true,
+          activationRequestedAt: now,
+          storedStatus: "WITHDRAWN",
+          projectedStatus: "WITHDRAWN",
+        }),
+      ).desiredStatus,
+    ).toBe("REVOKED");
   });
 
   it("staff APPROVED senza certificato: ACTIVE", () => {
@@ -211,6 +237,9 @@ describe("sospesa solo da proiezione live", () => {
 
   it("mai inviato né tentato: applica subito anche da proiezione", () => {
     expect(shouldHoldDemotion(hold({ firstAttemptAt: null, lastSentStatus: null }))).toBe(false);
+    expect(neverAttemptedPass({ firstAttemptAt: null, lastSentStatus: null })).toBe(true);
+    expect(neverAttemptedPass({ firstAttemptAt: null, lastSentPassId: "p1" })).toBe(false);
+    expect(neverAttemptedPass({ firstAttemptAt: null, activationRequestedAt: now })).toBe(false);
   });
 
   it("majority_review_pending e nome non mascherabile non tengono in sospeso", () => {

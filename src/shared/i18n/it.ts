@@ -928,6 +928,7 @@ export const it = {
   lcsPassOnDemandOn: "pass on-demand acceso",
   lcsPassOnDemandOff: "pass on-demand spento",
   lcsPassUnlinkLeague: "Scollega account Lega",
+  lcsPassUnlinkLeonessa: "Scollega account Leonessa App",
   lcsPassRegistrationId: "ID iscrizione",
   lcsPassStop: "Arresta i pass di questa edizione",
   lcsPassSyncNow: "Sincronizza ora",
@@ -1693,6 +1694,10 @@ export const it = {
   emailLeagueLinkOtpText:
     "Il codice per collegare l’account della Lega Calcio Studenti è:\n\n{{codice}}\n\nResta valido per {{scadenza}}. Non condividerlo.",
   emailPurposeLEAGUE_LINK_OTP: "Codice collegamento Lega",
+  emailLeonessaLinkOtpSubject: "Codice per collegare l’account Leonessa App",
+  emailLeonessaLinkOtpText:
+    "Il codice per collegare l’account Leonessa App è:\n\n{{codice}}\n\nResta valido per {{scadenza}}. Non condividerlo.",
+  emailPurposeLEONESSA_LINK_OTP: "Codice collegamento Leonessa App",
   emailVerifySubject: "Conferma il tuo indirizzo email",
   emailVerifyText:
     "Il codice per confermare l’indirizzo del tuo account è:\n\n{{codice}}\n\nInseriscilo in questa pagina: {{areaUrl}}\n\nResta valido per {{scadenza}}.",

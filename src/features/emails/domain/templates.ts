@@ -178,6 +178,11 @@ export function defaultEmailTemplates(): Record<EmailTemplateKey, EmailTemplateS
       subject: it.emailLeagueLinkOtpSubject,
       textBody: it.emailLeagueLinkOtpText,
     },
+    LEONESSA_LINK_OTP: {
+      key: "LEONESSA_LINK_OTP",
+      subject: it.emailLeonessaLinkOtpSubject,
+      textBody: it.emailLeonessaLinkOtpText,
+    },
   };
 }
 

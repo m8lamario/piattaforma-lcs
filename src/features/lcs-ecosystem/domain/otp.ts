@@ -1,4 +1,4 @@
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
 export const LEAGUE_OTP_DIGITS = 6;
 export const LEAGUE_OTP_TTL_SECONDS = 600;
@@ -14,9 +14,19 @@ export function normalizeLeagueOtpCode(raw: string) {
   return new RegExp(`^\\d{${LEAGUE_OTP_DIGITS}}$`).test(compact) ? compact : null;
 }
 
+export function dummyOtpChallenge() {
+  return `clxchal${randomBytes(8).toString("hex")}`;
+}
+
 export function hashLeagueOtpCode(input: { pepper: string; challengeId: string; code: string }) {
   return createHmac("sha256", input.pepper)
     .update(`league-link-otp:${input.challengeId}:${input.code}`)
+    .digest("hex");
+}
+
+export function hashLeonessaOtpCode(input: { pepper: string; challengeId: string; code: string }) {
+  return createHmac("sha256", input.pepper)
+    .update(`leonessa-link-otp:${input.challengeId}:${input.code}`)
     .digest("hex");
 }
 

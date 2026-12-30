@@ -356,6 +356,10 @@ describe("worker: ritiro in volo e applied:false", () => {
       lastErrorCode: "timeout",
     });
     findUnique.mockImplementation(async () => store.row);
+    updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      if (store.row) Object.assign(store.row, data);
+      return { count: 1 };
+    });
     const { runPassSyncWorker } = await import("./worker");
     const { resetOutboundRateLimitForTests } = await import("./outbound-limit");
     resetOutboundRateLimitForTests();

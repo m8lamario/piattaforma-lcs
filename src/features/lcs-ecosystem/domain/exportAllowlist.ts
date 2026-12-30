@@ -66,6 +66,7 @@ const ALLOWED_KEYS = new Set(
     "eventId",
     "type",
     "occurredAt",
+    "leonessaUserId",
     "data",
     "registrationStatus",
     "linkStatus",

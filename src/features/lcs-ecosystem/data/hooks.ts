@@ -2,10 +2,11 @@ import { after } from "next/server";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { registrationEventTypeForStatus, type RegistrationEventType } from "../domain/events";
-import { runLeagueFlush } from "./dispatcher";
+import { runLeagueFlush, runLeonessaFlush } from "./dispatcher";
 import {
   bumpRegistrationEcosystemVersion,
   bumpUserEcosystemVersion,
+  enqueueLeonessaUserEvent,
   enqueueRegistrationEvent,
   enqueueUserEvent,
 } from "./outbox";
@@ -16,6 +17,7 @@ function scheduleFlush() {
   try {
     after(() => {
       void runLeagueFlush();
+      void runLeonessaFlush();
     });
   } catch {
     // fuori da un request Next: il job orario copre il retry
@@ -80,11 +82,19 @@ export async function hookAccountErasedEcosystem(userId: string, lifecycle: "DEL
       where: { externalUserId: userId, status: { in: ["LINKED", "REVOKED"] } },
       select: { id: true },
     });
-    if (recipients.length === 0 && links.length === 0) return;
+    const leonessaLinks = await prisma.leonessaAccountLink.findMany({
+      where: { externalUserId: userId, status: { in: ["LINKED", "REVOKED"] } },
+      select: { leonessaUserId: true, status: true },
+    });
+    if (recipients.length === 0 && links.length === 0 && leonessaLinks.length === 0) return;
     const bumped = await prisma.$transaction(async (tx) => {
       await tx.leagueAccountLink.updateMany({
         where: { externalUserId: userId, status: "LINKED" },
         data: { status: "REVOKED", revokedAt: new Date() },
+      });
+      await tx.leonessaAccountLink.updateMany({
+        where: { externalUserId: userId, status: "LINKED" },
+        data: { status: "REVOKED", revokedAt: new Date(), revokedBy: "ACCOUNT_ERASED" },
       });
       await tx.ecosystemRecipient.updateMany({
         where: { service: "LEGA_CALCIO_STUDENTI", externalUserId: userId },
@@ -92,12 +102,25 @@ export async function hookAccountErasedEcosystem(userId: string, lifecycle: "DEL
       });
       return bumpUserEcosystemVersion(userId, tx);
     });
-    await enqueueUserEvent({
-      externalUserId: userId,
-      type: "ACCOUNT_ERASED",
-      sourceVersion: bumped.ecosystemVersion,
-      data: { userLifecycle: lifecycle },
-    });
+    if (recipients.length > 0 || links.length > 0) {
+      await enqueueUserEvent({
+        externalUserId: userId,
+        type: "ACCOUNT_ERASED",
+        sourceVersion: bumped.ecosystemVersion,
+        data: { userLifecycle: lifecycle },
+      });
+    }
+    const seen = new Set<string>();
+    for (const link of leonessaLinks) {
+      if (seen.has(link.leonessaUserId)) continue;
+      seen.add(link.leonessaUserId);
+      await enqueueLeonessaUserEvent({
+        externalUserId: userId,
+        leonessaUserId: link.leonessaUserId,
+        type: "ACCOUNT_ERASED",
+        sourceVersion: bumped.ecosystemVersion,
+      });
+    }
   });
 }
 

@@ -1,9 +1,20 @@
 import { randomBytes } from "node:crypto";
+import type { EcosystemServiceId } from "@generated/client";
+import { Prisma } from "@generated/client";
 import { prisma } from "@/shared/lib/prisma";
 import { logger } from "@/shared/lib/logger";
 import { errorCodeFromBody } from "@/features/lcs-pass/domain/types";
-import { LCS_LEAGUE_AFTER_BUDGET_MS, LCS_LEAGUE_LEASE_MS, lcsLeagueEventsEnabled, lcsLeagueOutboundConfigured } from "../config";
-import { postLeagueEvent } from "./outbound-client";
+import {
+  LCS_LEAGUE_AFTER_BUDGET_MS,
+  LCS_LEAGUE_LEASE_MS,
+  LCS_LEONESSA_AFTER_BUDGET_MS,
+  LCS_LEONESSA_LEASE_MS,
+  lcsLeagueEventsEnabled,
+  lcsLeagueOutboundConfigured,
+  lcsLeonessaEventsEnabled,
+  lcsLeonessaOutboundConfigured,
+} from "../config";
+import { postLeagueEvent, postLeonessaEvent } from "./outbound-client";
 import { outboxRetryAt } from "./outbox";
 
 export type DispatcherResult = {
@@ -13,14 +24,22 @@ export type DispatcherResult = {
   halted: "AUTH" | null;
 };
 
-async function acquireOutboxRows(input: { limit: number; owner: string; now: Date }) {
-  const leaseUntil = new Date(input.now.getTime() + LCS_LEAGUE_LEASE_MS);
+export async function acquireOutboxRows(input: {
+  service: EcosystemServiceId;
+  limit: number;
+  owner: string;
+  now: Date;
+  leaseMs: number;
+}) {
+  const leaseUntil = new Date(input.now.getTime() + input.leaseMs);
+  const service = input.service === "LEONESSA_APP" ? "LEONESSA_APP" : "LEGA_CALCIO_STUDENTI";
   return prisma.$queryRaw<Array<{ id: string }>>`
     WITH picked AS (
       SELECT "id"
       FROM "EcosystemOutbox"
       WHERE
-        (
+        "service" = ${Prisma.raw(`'${service}'`)}::"EcosystemServiceId"
+        AND (
           (
             "status" IN ('PENDING', 'FAILED')
             AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= ${input.now})
@@ -56,20 +75,34 @@ async function acquireOutboxRows(input: { limit: number; owner: string; now: Dat
   `;
 }
 
-export async function dispatchLeagueOutbox(input?: { budgetMs?: number; source?: string }): Promise<DispatcherResult> {
-  if (!lcsLeagueEventsEnabled() || !lcsLeagueOutboundConfigured()) {
+async function dispatchOutbox(input: {
+  service: EcosystemServiceId;
+  budgetMs: number;
+  source: string;
+  leaseMs: number;
+  enabled: boolean;
+  post: (payload: unknown, idempotencyKey: string) => Promise<import("@/features/lcs-pass/domain/types").LcsPassHttpOutcome>;
+  logAuth: string;
+  logConflict: string;
+}): Promise<DispatcherResult> {
+  if (!input.enabled) {
     return { processed: 0, sent: 0, skipped: 0, halted: null };
   }
-  const budgetMs = input?.budgetMs ?? LCS_LEAGUE_AFTER_BUDGET_MS;
   const started = Date.now();
-  const owner = `${input?.source ?? "league"}:${randomBytes(6).toString("hex")}`;
+  const owner = `${input.source}:${randomBytes(6).toString("hex")}`;
   let processed = 0;
   let sent = 0;
   let skipped = 0;
   let halted: "AUTH" | null = null;
 
-  while (Date.now() - started < budgetMs) {
-    const picked = await acquireOutboxRows({ limit: 1, owner, now: new Date() });
+  while (Date.now() - started < input.budgetMs) {
+    const picked = await acquireOutboxRows({
+      service: input.service,
+      limit: 1,
+      owner,
+      now: new Date(),
+      leaseMs: input.leaseMs,
+    });
     if (picked.length === 0) break;
     const id = picked[0]!.id;
     processed += 1;
@@ -78,7 +111,7 @@ export async function dispatchLeagueOutbox(input?: { budgetMs?: number; source?:
       skipped += 1;
       continue;
     }
-    const outcome = await postLeagueEvent(row.payload, row.idempotencyKey);
+    const outcome = await input.post(row.payload, row.idempotencyKey);
     const now = new Date();
     if (outcome.kind === "success") {
       await prisma.ecosystemOutbox.update({
@@ -100,7 +133,7 @@ export async function dispatchLeagueOutbox(input?: { budgetMs?: number; source?:
           leaseOwner: null,
         },
       });
-      logger.error("lcs_ecosystem.league_auth_failed");
+      logger.error(input.logAuth);
       halted = "AUTH";
       return { processed, sent, skipped, halted };
     }
@@ -115,7 +148,7 @@ export async function dispatchLeagueOutbox(input?: { budgetMs?: number; source?:
           leaseOwner: null,
         },
       });
-      logger.error("lcs_ecosystem.idempotency_conflict");
+      logger.error(input.logConflict);
       continue;
     }
     await prisma.ecosystemOutbox.update({
@@ -134,11 +167,49 @@ export async function dispatchLeagueOutbox(input?: { budgetMs?: number; source?:
   return { processed, sent, skipped, halted };
 }
 
+export async function dispatchLeagueOutbox(input?: { budgetMs?: number; source?: string }): Promise<DispatcherResult> {
+  return dispatchOutbox({
+    service: "LEGA_CALCIO_STUDENTI",
+    budgetMs: input?.budgetMs ?? LCS_LEAGUE_AFTER_BUDGET_MS,
+    source: input?.source ?? "league",
+    leaseMs: LCS_LEAGUE_LEASE_MS,
+    enabled: lcsLeagueEventsEnabled() && lcsLeagueOutboundConfigured(),
+    post: postLeagueEvent,
+    logAuth: "lcs_ecosystem.league_auth_failed",
+    logConflict: "lcs_ecosystem.idempotency_conflict",
+  });
+}
+
+export async function dispatchLeonessaOutbox(input?: {
+  budgetMs?: number;
+  source?: string;
+}): Promise<DispatcherResult> {
+  return dispatchOutbox({
+    service: "LEONESSA_APP",
+    budgetMs: input?.budgetMs ?? LCS_LEONESSA_AFTER_BUDGET_MS,
+    source: input?.source ?? "leonessa",
+    leaseMs: LCS_LEONESSA_LEASE_MS,
+    enabled: lcsLeonessaEventsEnabled() && lcsLeonessaOutboundConfigured(),
+    post: postLeonessaEvent,
+    logAuth: "lcs_ecosystem.leonessa_auth_failed",
+    logConflict: "lcs_ecosystem.leonessa_idempotency_conflict",
+  });
+}
+
 export async function runLeagueFlush() {
   try {
     return await dispatchLeagueOutbox({ budgetMs: LCS_LEAGUE_AFTER_BUDGET_MS, source: "after" });
   } catch {
     logger.error("lcs_ecosystem.flush_failed");
+    return null;
+  }
+}
+
+export async function runLeonessaFlush() {
+  try {
+    return await dispatchLeonessaOutbox({ budgetMs: LCS_LEONESSA_AFTER_BUDGET_MS, source: "after" });
+  } catch {
+    logger.error("lcs_ecosystem.leonessa_flush_failed");
     return null;
   }
 }

@@ -1,3 +1,4 @@
+import { hasPassAttempt } from "./desiredStatus";
 import {
   errorCodeFromBody,
   isAppliedFalse,
@@ -78,7 +79,7 @@ export function buildSendPlan(target: PassSyncTargetState): SendPlan | null {
   const version = target.sourceVersion;
   if (target.desiredStatus === "ACTIVE") {
     return {
-      saveFirstAttemptBefore: target.firstAttemptAt == null,
+      saveFirstAttemptBefore: !hasPassAttempt(target),
       steps: [
         {
           op: "sync",
@@ -92,7 +93,7 @@ export function buildSendPlan(target: PassSyncTargetState): SendPlan | null {
       ],
     };
   }
-  if (target.firstAttemptAt == null) return null;
+  if (!hasPassAttempt(target)) return null;
   if (target.desiredStatus === "ERASED") {
     return {
       saveFirstAttemptBefore: false,

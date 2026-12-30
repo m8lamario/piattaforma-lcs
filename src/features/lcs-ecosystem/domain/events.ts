@@ -62,6 +62,15 @@ export function userIdempotencyKey(input: { type: string; externalUserId: string
   return `plt:lega:${input.type}:${input.externalUserId}:${input.sourceVersion}`;
 }
 
+export function leonessaUserIdempotencyKey(input: {
+  type: string;
+  externalUserId: string;
+  leonessaUserId: string;
+  sourceVersion: number;
+}) {
+  return `plt:leonessa:${input.type}:${input.externalUserId}:${input.leonessaUserId}:${input.sourceVersion}`;
+}
+
 export function eventPriority(type: string) {
   switch (type) {
     case "ACCOUNT_ERASED":

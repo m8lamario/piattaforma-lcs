@@ -45,6 +45,7 @@ export function emailPurposeLabel(purpose: string) {
     LEGAL_VERSION_NOTICE: it.emailPurposeLEGAL_VERSION_NOTICE,
     MANUAL: it.emailPurposeMANUAL,
     LEAGUE_LINK_OTP: it.emailPurposeLEAGUE_LINK_OTP,
+    LEONESSA_LINK_OTP: it.emailPurposeLEONESSA_LINK_OTP,
   };
   return labels[purpose] ?? purpose;
 }

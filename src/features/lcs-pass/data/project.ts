@@ -74,6 +74,8 @@ export function projectWorkspaceDesired(input: {
       now,
       firstAttemptAt: input.firstAttemptAt,
       lastSentStatus: input.lastSentStatus ?? null,
+      lastSentPassId: input.lastSentPassId ?? null,
+      activationRequestedAt: input.activationRequestedAt ?? null,
     }),
   };
 }
@@ -148,6 +150,8 @@ export function projectOrphanDesired(input: {
   editionStarted: boolean;
   endsAt: Date | null;
   firstAttemptAt: Date | null;
+  lastSentPassId?: string | null;
+  activationRequestedAt?: Date | null;
   previousStatus: PassDesiredStatus | null;
   now?: Date;
 }) {
@@ -162,6 +166,8 @@ export function projectOrphanDesired(input: {
     majorityReviewPending: false,
     displayNameMaskable: true,
     firstAttemptAt: input.firstAttemptAt,
+    lastSentPassId: input.lastSentPassId ?? null,
+    activationRequestedAt: input.activationRequestedAt ?? null,
   });
   return {
     ...computed,
@@ -182,6 +188,8 @@ async function applyOrphanOnce(input: {
     editionStarted: input.editionStarted,
     endsAt: input.endsAt,
     firstAttemptAt: existing?.firstAttemptAt ?? null,
+    lastSentPassId: existing?.lastSentPassId ?? null,
+    activationRequestedAt: existing?.activationRequestedAt ?? null,
     previousStatus: existing?.lastSentStatus ?? existing?.desiredStatus ?? null,
     now: input.now,
   });
