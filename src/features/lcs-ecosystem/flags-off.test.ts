@@ -1,7 +1,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { lcsEcosystemRetryEnabled, lcsLeagueEventsEnabled, lcsLeagueS2sReadEnabled, lcsLeagueS2sWriteEnabled, lcsPublicProfileConsentEnabled } from "./config";
+import {
+  lcsEcosystemRetryEnabled,
+  lcsLeagueEventsEnabled,
+  lcsLeagueS2sReadEnabled,
+  lcsLeagueS2sWriteEnabled,
+  lcsLeonessaAccountLinkEnabled,
+  lcsLeonessaEventsEnabled,
+  lcsPublicProfileConsentEnabled,
+} from "./config";
 import { lcsPassOnDemandEnabled } from "@/features/lcs-pass/config";
 
 function source(rel: string) {
@@ -17,6 +25,8 @@ describe("flag ecosistema spenti: flusso attuale invariato", () => {
       "LCS_ECOSYSTEM_RETRY_ENABLED",
       "LCS_PUBLIC_PROFILE_CONSENT_ENABLED",
       "LCS_PASS_ON_DEMAND_ENABLED",
+      "LCS_LEONESSA_ACCOUNT_LINK_ENABLED",
+      "LCS_LEONESSA_EVENTS_ENABLED",
     ];
     const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
     for (const key of keys) delete process.env[key];
@@ -27,6 +37,8 @@ describe("flag ecosistema spenti: flusso attuale invariato", () => {
       expect(lcsEcosystemRetryEnabled()).toBe(false);
       expect(lcsPublicProfileConsentEnabled()).toBe(false);
       expect(lcsPassOnDemandEnabled()).toBe(false);
+      expect(lcsLeonessaAccountLinkEnabled()).toBe(false);
+      expect(lcsLeonessaEventsEnabled()).toBe(false);
     } finally {
       for (const [key, value] of Object.entries(previous)) {
         if (value === undefined) delete process.env[key];
@@ -44,9 +56,11 @@ describe("flag ecosistema spenti: flusso attuale invariato", () => {
 
   it("nessun POST eventi se LCS_LEAGUE_EVENTS_ENABLED spento", () => {
     expect(source("src/features/lcs-ecosystem/data/outbox.ts")).toContain("if (!lcsLeagueEventsEnabled()) return null");
-    expect(source("src/features/lcs-ecosystem/data/dispatcher.ts")).toContain(
-      "if (!lcsLeagueEventsEnabled() || !lcsLeagueOutboundConfigured())",
-    );
+    const dispatcher = source("src/features/lcs-ecosystem/data/dispatcher.ts");
+    expect(dispatcher).toContain("lcsLeagueEventsEnabled()");
+    expect(dispatcher).toContain("lcsLeagueOutboundConfigured()");
+    expect(dispatcher).toContain('service: "LEGA_CALCIO_STUDENTI"');
+    expect(dispatcher).toContain('service: "LEONESSA_APP"');
   });
 
   it("snapshot massivo resta su target ACTIVE e keepSnapshotQueued", () => {
@@ -63,6 +77,8 @@ describe("flag ecosistema spenti: flusso attuale invariato", () => {
     expect(page).toContain("lcsLeagueEventsEnabled");
     expect(page).toContain("showUnlink");
     expect(page).toContain("lcsLeagueS2sWriteEnabled");
+    expect(page).toContain("showLeonessaUnlink");
+    expect(page).toContain("lcsLeonessaAccountLinkEnabled");
     expect(page).toContain("onDemand ? ` · ${it.lcsPassOnDemandOn}`");
     expect(page).not.toContain("lcsPassOnDemandOff");
   });
@@ -96,5 +112,10 @@ describe("flag ecosistema spenti: flusso attuale invariato", () => {
     expect(env).toContain('LCS_ECOSYSTEM_RETRY_ENABLED=""');
     expect(env).toContain('LCS_PUBLIC_PROFILE_CONSENT_ENABLED=""');
     expect(env).toContain('LCS_LEAGUE_OTP_PEPPER=""');
+    expect(env).toContain('LCS_LEONESSA_ACCOUNT_LINK_ENABLED=""');
+    expect(env).toContain('LCS_LEONESSA_EVENTS_ENABLED=""');
+    expect(env).toContain('LCS_LEONESSA_OUTBOUND_HMAC_SECRET=""');
+    expect(env).toContain('LCS_LEONESSA_INBOUND_HMAC_SECRET=""');
+    expect(env).toContain('LCS_LEONESSA_OTP_PEPPER=""');
   });
 });

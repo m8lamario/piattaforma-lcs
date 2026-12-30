@@ -4,7 +4,8 @@ import { lcsEcosystemRetryEnabled } from "../config";
 import { purgeExpiredInboundNonces } from "@/features/lcs-pass/data/inbound-auth";
 import { runPassSyncWorker } from "@/features/lcs-pass/data/worker";
 import { retryFailedOnDemandActivations } from "@/features/lcs-pass/data/activateSend";
-import { dispatchLeagueOutbox } from "./dispatcher";
+import { realignOnDemandSnapshotTargets } from "@/features/lcs-pass/data/reconcile";
+import { dispatchLeagueOutbox, dispatchLeonessaOutbox } from "./dispatcher";
 import { purgeExpiredLeagueIdempotency } from "./idempotency";
 import { purgeExpiredLeagueInboundNonces } from "./inbound-auth";
 
@@ -34,7 +35,9 @@ export async function runEcosystemRetry() {
     purgeExpiredLeagueInboundNonces(),
     purgeExpiredLeagueIdempotency(),
   ]);
+  await realignOnDemandSnapshotTargets({ limit: 50 }).catch(() => undefined);
   const league = await dispatchLeagueOutbox({ budgetMs: 40_000, source: "retry" });
+  const leonessa = await dispatchLeonessaOutbox({ budgetMs: 20_000, source: "retry" });
   const activations = await retryFailedOnDemandActivations({
     budgetMs: 10_000,
     source: "ecosystem-retry",
@@ -49,5 +52,5 @@ export async function runEcosystemRetry() {
     });
     logger.error("lcs_ecosystem.retry_auth_halt");
   }
-  return { skipped: false as const, league, activations, pass, ...counts };
+  return { skipped: false as const, league, leonessa, activations, pass, ...counts };
 }

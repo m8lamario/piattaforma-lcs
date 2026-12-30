@@ -20,6 +20,7 @@ type Props = {
   externalUserId?: string;
   askRegistrationId?: boolean;
   askUnlink?: boolean;
+  askLeonessaUnlink?: boolean;
   idle: string;
   variant?: ButtonVariant;
 };
@@ -33,6 +34,7 @@ export function PassAdminForm({
   externalUserId,
   askRegistrationId,
   askUnlink,
+  askLeonessaUnlink,
   idle,
   variant,
 }: Props) {
@@ -67,6 +69,14 @@ export function PassAdminForm({
             </label>
           </p>
         </>
+      ) : null}
+      {askLeonessaUnlink ? (
+        <p className={fields.field}>
+          <label className={fields.label}>
+            leonessaUserId
+            <input name="leonessaUserId" className={fields.input} autoComplete="off" />
+          </label>
+        </p>
       ) : null}
       <PendingSubmitButton idle={idle} pendingLabel={it.saving} variant={variant} />
       {state && "error" in state && state.error ? <ActionError error={state.error} code={state.code} /> : null}

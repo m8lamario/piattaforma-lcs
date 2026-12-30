@@ -61,6 +61,7 @@ enum PassSyncDesiredStatus {
 
 enum EcosystemServiceId {
   LEGA_CALCIO_STUDENTI
+  LEONESSA_APP
 }
 
 enum EcosystemRecipientReason {
@@ -1728,4 +1729,40 @@ model EcosystemRetryControl {
   deadCount     Int       @default(0)
   alertedAt     DateTime?
   updatedAt     DateTime  @updatedAt
+}
+
+/// Collegamento account Leonessa App. Isolato da LeagueAccountLink.
+model LeonessaAccountLink {
+  id             String           @id @default(cuid())
+  externalUserId String
+  leonessaUserId String
+  status         LeagueLinkStatus
+  linkedAt       DateTime?
+  revokedAt      DateTime?
+  revokedBy      String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([externalUserId])
+  @@index([leonessaUserId])
+  @@index([status])
+  // Unique parziali SQL: (externalUserId) WHERE status='LINKED'; (leonessaUserId) WHERE status='LINKED'.
+}
+
+model LeonessaLinkOtp {
+  id              String    @id @default(cuid())
+  challengeId     String    @unique
+  externalUserId  String
+  leonessaUserId  String
+  codeHash        String
+  expiresAt       DateTime
+  attempts        Int       @default(0)
+  maxAttempts     Int       @default(5)
+  consumedAt      DateTime?
+  invalidatedAt   DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([externalUserId, createdAt])
+  @@index([leonessaUserId, createdAt])
+  @@index([expiresAt])
 }

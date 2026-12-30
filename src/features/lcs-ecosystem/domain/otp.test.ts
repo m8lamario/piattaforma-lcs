@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createLeagueOtpCode,
+  dummyOtpChallenge,
   hashLeagueOtpCode,
   judgeLeagueOtp,
   LEAGUE_OTP_DIGITS,
@@ -23,6 +24,16 @@ describe("OTP collegamento Lega", () => {
     expect(createLeagueOtpCode()).toMatch(/^\d{6}$/);
     expect(normalizeLeagueOtpCode("12 34-56")).toBe("123456");
     expect(normalizeLeagueOtpCode("abc")).toBeNull();
+  });
+
+  it("dummyOtpChallenge ha lo stesso formato per challenge vere e fittizie", () => {
+    const format = /^clxchal[0-9a-f]{16}$/;
+    const dummy = dummyOtpChallenge();
+    const real = dummyOtpChallenge();
+    expect(dummy).toMatch(format);
+    expect(real).toMatch(format);
+    expect(dummy).toHaveLength(real.length);
+    expect(dummy).not.toBe(real);
   });
 
   it("hash HMAC con pepper dedicato, mai AUTH_SECRET", () => {

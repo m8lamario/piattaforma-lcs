@@ -4,7 +4,12 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatusChip } from "@/shared/ui/StatusChip";
 import { it } from "@/shared/i18n/it";
 import { lcsPassOnDemandEnabled, lcsPassS2sReadEnabled, lcsPassSyncEnabled } from "@/features/lcs-pass/config";
-import { lcsEcosystemRetryEnabled, lcsLeagueEventsEnabled, lcsLeagueS2sWriteEnabled } from "@/features/lcs-ecosystem/config";
+import {
+  lcsEcosystemRetryEnabled,
+  lcsLeagueEventsEnabled,
+  lcsLeagueS2sWriteEnabled,
+  lcsLeonessaAccountLinkEnabled,
+} from "@/features/lcs-ecosystem/config";
 import { prisma } from "@/shared/lib/prisma";
 import { listBlockedTargets, listPassEditions, previewEditionPass } from "@/features/lcs-pass/data/preview";
 import { loadMassHalt } from "@/features/lcs-pass/data/reconcile";
@@ -18,6 +23,7 @@ import {
   stopEditionPassAction,
   syncNowPassAction,
   unlinkLeagueAccountAdminAction,
+  unlinkLeonessaAccountAdminAction,
 } from "@/features/lcs-pass/actions";
 import { CopyIdButton } from "@/features/lcs-pass/ui/CopyIdButton";
 import { formatRomeDateTime } from "@/features/lcs-pass/domain/endsAt";
@@ -34,13 +40,14 @@ import { PassAdminForm } from "@/features/lcs-pass/ui/PassAdminForm";
 type Props = { searchParams: Promise<{ editionId?: string; cursor?: string }> };
 
 export default async function AdminLcsPassPage({ searchParams }: Props) {
-  const [{ actor }, params, editions, halt, retry, linkedCount] = await Promise.all([
+  const [{ actor }, params, editions, halt, retry, linkedCount, leonessaLinkedCount] = await Promise.all([
     requireStaff("/admin/lcs-pass"),
     searchParams,
     listPassEditions(),
     loadMassHalt(),
     loadRetryControl(),
     prisma.leagueAccountLink.count({ where: { status: "LINKED" } }),
+    prisma.leonessaAccountLink.count({ where: { status: "LINKED" } }),
   ]);
   const editionId = params.editionId || editions[0]?.id || "";
   const preview = editionId ? await previewEditionPass({ editionId, cursor: params.cursor }) : null;
@@ -51,6 +58,7 @@ export default async function AdminLcsPassPage({ searchParams }: Props) {
   const dead = retry?.deadCount ?? 0;
   const showRetry = lcsEcosystemRetryEnabled() || lcsLeagueEventsEnabled();
   const showUnlink = lcsLeagueS2sWriteEnabled() || linkedCount > 0;
+  const showLeonessaUnlink = lcsLeonessaAccountLinkEnabled() || leonessaLinkedCount > 0;
   const showEcosystemAlert = showRetry && (pending > 0 || dead > 0 || Boolean(retry?.lastFailureAt));
 
   return (
@@ -216,6 +224,18 @@ export default async function AdminLcsPassPage({ searchParams }: Props) {
         <section>
           <h2 className={styles.sectionTitle}>{it.lcsPassUnlinkLeague}</h2>
           <PassAdminForm action={unlinkLeagueAccountAdminAction} askUnlink idle={it.lcsPassUnlinkLeague} variant="danger" />
+        </section>
+      ) : null}
+
+      {showLeonessaUnlink ? (
+        <section>
+          <h2 className={styles.sectionTitle}>{it.lcsPassUnlinkLeonessa}</h2>
+          <PassAdminForm
+            action={unlinkLeonessaAccountAdminAction}
+            askLeonessaUnlink
+            idle={it.lcsPassUnlinkLeonessa}
+            variant="danger"
+          />
         </section>
       ) : null}
 

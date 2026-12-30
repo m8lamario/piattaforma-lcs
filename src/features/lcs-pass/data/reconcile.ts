@@ -7,8 +7,10 @@ import {
   applyWorkspaceToTarget,
   listStartedEditionIds,
   loadStartedEdition,
+  loadTargetState,
   projectOrphanDesired,
   projectWorkspaceDesired,
+  recalcTargetFromDb,
   userLifecycleOf,
 } from "./project";
 import { findTarget, toState, upsertTargetState } from "./targets";
@@ -116,6 +118,8 @@ async function applyPendingDemotions(budgetMs: number, started: number) {
           const computed = projectWorkspaceDesired({
             workspace,
             firstAttemptAt: before.firstAttemptAt,
+            lastSentPassId: before.lastSentPassId,
+            activationRequestedAt: before.activationRequestedAt,
             previousStatus: from,
           });
           computedStatus = computed.desiredStatus;
@@ -128,6 +132,8 @@ async function applyPendingDemotions(budgetMs: number, started: number) {
           editionStarted: Boolean(edition.passSyncStartedAt),
           endsAt: edition.endsAt,
           firstAttemptAt: before.firstAttemptAt,
+          lastSentPassId: before.lastSentPassId,
+          activationRequestedAt: before.activationRequestedAt,
           previousStatus: from,
         });
         computedStatus = computed.desiredStatus;
@@ -381,4 +387,38 @@ export async function confirmMassProtection(actorUserId: string) {
 
 export async function loadMassHalt() {
   return prisma.lcsPassSyncControl.findUnique({ where: { id: CONTROL_ID } });
+}
+
+/** Riallinea snapshot on-demand pregressi (firstAttemptAt assente o NONE non inviato) anche senza il cron ogni 15 minuti. */
+export async function realignOnDemandSnapshotTargets(input?: { limit?: number }) {
+  const limit = input?.limit ?? 50;
+  const rows = await prisma.passSyncTarget.findMany({
+    where: {
+      AND: [
+        { OR: [{ onDemand: true }, { activationRequestedAt: { not: null } }] },
+        {
+          OR: [
+            { firstAttemptAt: null },
+            { desiredStatus: "NONE", lastSentPassId: null, blockedReason: null },
+          ],
+        },
+      ],
+    },
+    orderBy: { id: "asc" },
+    take: limit,
+  });
+  let updated = 0;
+  for (const row of rows) {
+    if (!row.firstAttemptAt) {
+      await prisma.passSyncTarget.updateMany({
+        where: { id: row.id, firstAttemptAt: null },
+        data: { firstAttemptAt: row.activationRequestedAt ?? row.createdAt },
+      });
+    }
+    const target = await loadTargetState(row.id);
+    if (!target) continue;
+    await recalcTargetFromDb(target);
+    updated += 1;
+  }
+  return { scanned: rows.length, updated };
 }

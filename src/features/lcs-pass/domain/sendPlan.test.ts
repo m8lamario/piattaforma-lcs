@@ -122,6 +122,14 @@ describe("piano di invio", () => {
     expect(buildSendPlan(target({ desiredStatus: "REVOKED", firstAttemptAt: new Date() }))?.steps[0]?.status).toBe(
       "REVOKED",
     );
+    expect(
+      buildSendPlan(
+        target({ desiredStatus: "REVOKED", firstAttemptAt: null, activationRequestedAt: new Date() }),
+      )?.steps[0]?.status,
+    ).toBe("REVOKED");
+    expect(
+      buildSendPlan(target({ desiredStatus: "REVOKED", firstAttemptAt: null, lastSentPassId: "p1" }))?.steps[0]?.status,
+    ).toBe("REVOKED");
   });
 
   it("blockStopsSend: AUTH sempre; tombstone tranne ERASED; PRIVACY solo ACTIVE", () => {

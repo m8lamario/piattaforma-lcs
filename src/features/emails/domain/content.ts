@@ -362,6 +362,14 @@ const SPECS: Record<EmailTemplateKey, (ctx: SpecContext) => EmailVisualSpec> = {
     code: /^\d{6}$/.test(vars.codice ?? "") ? vars.codice : undefined,
     tone: "neutral",
   }),
+  LEONESSA_LINK_OTP: ({ vars, subject }) => ({
+    heading: subject,
+    preheader: it.emailLeonessaLinkOtpSubject,
+    intro: t(it.emailLeonessaLinkOtpText, vars),
+    details: [detail(it.emailLabelCodeExpiry, vars.scadenza)].filter(Boolean) as EmailVisualSpec["details"],
+    code: /^\d{6}$/.test(vars.codice ?? "") ? vars.codice : undefined,
+    tone: "neutral",
+  }),
 };
 
 export function emailVisualSpec(input: {

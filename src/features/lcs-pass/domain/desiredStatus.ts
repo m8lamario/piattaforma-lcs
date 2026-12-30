@@ -46,6 +46,8 @@ export type HoldDemotionInput = {
   now: Date;
   firstAttemptAt: Date | null;
   lastSentStatus: PassDesiredStatus | null;
+  lastSentPassId?: string | null;
+  activationRequestedAt?: Date | null;
 };
 
 export type DesiredStatusResult = {
@@ -75,8 +77,16 @@ function effectiveRegistrationStatus(
   return projected;
 }
 
-function ifAttempted(firstAttemptAt: Date | null, status: PassDesiredStatus): PassDesiredStatus {
-  return firstAttemptAt ? status : "NONE";
+export function hasPassAttempt(input: {
+  firstAttemptAt: Date | null;
+  activationRequestedAt?: Date | null;
+  lastSentPassId?: string | null;
+}): boolean {
+  return Boolean(input.firstAttemptAt || input.activationRequestedAt || input.lastSentPassId);
+}
+
+function ifAttempted(input: DesiredStatusInput, status: PassDesiredStatus): PassDesiredStatus {
+  return hasPassAttempt(input) ? status : "NONE";
 }
 
 export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusResult {
@@ -92,7 +102,7 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
 
   if (input.userLifecycle === "DELETED" || input.userLifecycle === "ANONYMIZED") {
     return {
-      desiredStatus: ifAttempted(input.firstAttemptAt, "ERASED"),
+      desiredStatus: ifAttempted(input, "ERASED"),
       blockedReason: null,
       freezeDisplayName: true,
       skipBecauseNotStarted: false,
@@ -102,7 +112,7 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
 
   if (!input.registrationPresent) {
     return {
-      desiredStatus: ifAttempted(input.firstAttemptAt, "REVOKED"),
+      desiredStatus: ifAttempted(input, "REVOKED"),
       blockedReason: null,
       freezeDisplayName: false,
       skipBecauseNotStarted: false,
@@ -116,13 +126,13 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
       blockedReason: null,
       freezeDisplayName: false,
       skipBecauseNotStarted: false,
-      leaveUnchanged: Boolean(input.firstAttemptAt),
+      leaveUnchanged: hasPassAttempt(input),
     };
   }
 
   if (input.now.getTime() > input.endsAt.getTime()) {
     return {
-      desiredStatus: ifAttempted(input.firstAttemptAt, "EXPIRED"),
+      desiredStatus: ifAttempted(input, "EXPIRED"),
       blockedReason: null,
       freezeDisplayName: false,
       skipBecauseNotStarted: false,
@@ -135,7 +145,7 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
 
   if (status === "WITHDRAWN" || status === "REMOVED") {
     return {
-      desiredStatus: ifAttempted(input.firstAttemptAt, "REVOKED"),
+      desiredStatus: ifAttempted(input, "REVOKED"),
       blockedReason: null,
       freezeDisplayName: privacyBlock,
       skipBecauseNotStarted: false,
@@ -144,16 +154,12 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
   }
 
   if (status === "APPROVED" && input.userLifecycle === "ACTIVE") {
-    const neverRequested =
-      Boolean(input.onDemandEnabled) &&
-      input.firstAttemptAt == null &&
-      !input.lastSentPassId &&
-      !input.activationRequestedAt;
+    const neverRequested = Boolean(input.onDemandEnabled) && !hasPassAttempt(input);
     if (privacyBlock) {
       return {
-        desiredStatus: input.firstAttemptAt ? "ACTIVE" : "NONE",
+        desiredStatus: hasPassAttempt(input) ? "ACTIVE" : "NONE",
         blockedReason: "PRIVACY",
-        freezeDisplayName: Boolean(input.firstAttemptAt),
+        freezeDisplayName: hasPassAttempt(input),
         skipBecauseNotStarted: false,
         leaveUnchanged: neverRequested,
       };
@@ -178,7 +184,7 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
 
   if (status && LOST_APPROVED.has(status)) {
     return {
-      desiredStatus: ifAttempted(input.firstAttemptAt, "SUSPENDED"),
+      desiredStatus: ifAttempted(input, "SUSPENDED"),
       blockedReason: null,
       freezeDisplayName: privacyBlock,
       skipBecauseNotStarted: false,
@@ -187,7 +193,7 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
   }
 
   return {
-    desiredStatus: ifAttempted(input.firstAttemptAt, "SUSPENDED"),
+    desiredStatus: ifAttempted(input, "SUSPENDED"),
     blockedReason: null,
     freezeDisplayName: false,
     skipBecauseNotStarted: false,
@@ -197,9 +203,11 @@ export function computeDesiredStatus(input: DesiredStatusInput): DesiredStatusRe
 
 export function neverAttemptedPass(input: {
   firstAttemptAt: Date | null;
-  lastSentStatus: PassDesiredStatus | null;
+  lastSentStatus?: PassDesiredStatus | null;
+  lastSentPassId?: string | null;
+  activationRequestedAt?: Date | null;
 }) {
-  return input.firstAttemptAt == null && input.lastSentStatus == null;
+  return !hasPassAttempt(input) && input.lastSentStatus == null;
 }
 
 /**

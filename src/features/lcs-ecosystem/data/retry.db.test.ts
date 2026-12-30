@@ -101,6 +101,16 @@ describe.skipIf(!hasLocalDatabase)("retry outbox/activate (DB locale)", () => {
         passSyncStartedAt: new Date(),
       },
     });
+    await prisma.editionRequirement.createMany({
+      data: [
+        { editionId: edition.id, code: "PERSONAL_DATA", required: true, appliesTo: "ALL" },
+        { editionId: edition.id, code: "GUARDIAN_IF_MINOR", required: true, appliesTo: "MINOR" },
+        { editionId: edition.id, code: "MEDICAL_CERT", required: false, appliesTo: "ALL" },
+        { editionId: edition.id, code: "PRIVACY", required: false, appliesTo: "ALL" },
+        { editionId: edition.id, code: "MEDIA_RELEASE", required: false, appliesTo: "ALL" },
+        { editionId: edition.id, code: "PAYMENT", required: false, appliesTo: "ALL" },
+      ],
+    });
     const school = await prisma.school.create({ data: { name: `Retry School ${suffix}` } });
     const team = await prisma.team.create({
       data: {
@@ -119,7 +129,15 @@ describe.skipIf(!hasLocalDatabase)("retry outbox/activate (DB locale)", () => {
       },
     });
     const profile = await prisma.playerProfile.create({
-      data: { userId: user.id, firstName: "Rita", lastName: "Neri", birthDate: new Date("1991-01-01T00:00:00.000Z") },
+      data: {
+        userId: user.id,
+        firstName: "Rita",
+        lastName: "Neri",
+        birthDate: new Date("1991-01-01T00:00:00.000Z"),
+        fiscalCode: `RT${suffix.toUpperCase()}`,
+        phone: "3332222222",
+        shirtSize: "M",
+      },
     });
     const registration = await prisma.registration.create({
       data: {
@@ -364,8 +382,9 @@ describe.skipIf(!hasLocalDatabase)("retry outbox/activate (DB locale)", () => {
     }
     vi.stubEnv("LCS_PASS_ON_DEMAND_ENABLED", "");
     const prisma = await db();
-    await prisma.passSyncTarget.deleteMany({
-      where: { externalUserId: ctx.userId, editionId: ctx.editionId },
+    await prisma.registration.update({
+      where: { id: ctx.registrationId },
+      data: { status: "WITHDRAWN" },
     });
     const mass = await getPassSnapshot({
       externalUserId: ctx.userId!,
@@ -374,6 +393,10 @@ describe.skipIf(!hasLocalDatabase)("retry outbox/activate (DB locale)", () => {
     });
     expect(mass.ok).toBe(false);
     if (!mass.ok) expect(mass.code).toBe("SNAPSHOT_NOT_ELIGIBLE");
+    await prisma.registration.update({
+      where: { id: ctx.registrationId },
+      data: { status: "APPROVED" },
+    });
   });
 
   it("job retry spento è no-op; area CTA senza on-demand non attiva", async () => {

@@ -14,6 +14,7 @@ import { issueOwnedPassLink } from "./data/areaPass";
 import { activatePass } from "./data/activate";
 import { runEcosystemRetry } from "@/features/lcs-ecosystem/data/retry";
 import { persistLeagueUnlink } from "@/features/lcs-ecosystem/data/unlink";
+import { persistLeonessaUnlink, scheduleLeonessaFlush } from "@/features/lcs-ecosystem/data/leonessaLink";
 import { confirmMassProtection, reconcilePassSync } from "./data/reconcile";
 import { startEditionPassSync, stopEditionPassSync } from "./data/preview";
 import { clearBlockedReason } from "./data/targets";
@@ -225,6 +226,24 @@ export async function unlinkLeagueAccountAdminAction(_prev: ActionFailure | unde
     action: "LEAGUE_ACCOUNT_UNLINK",
     entityType: "User",
     entityId: externalUserId,
+  });
+  revalidatePath("/admin/lcs-pass");
+  return {};
+}
+
+export async function unlinkLeonessaAccountAdminAction(_prev: ActionFailure | undefined, formData: FormData) {
+  const access = await requirePassAdmin();
+  if ("error" in access && access.error) return access.error;
+  if (!("session" in access)) return fail("FORBIDDEN_RESOURCE");
+  const leonessaUserId = String(formData.get("leonessaUserId") ?? "");
+  if (!leonessaUserId) return failValidation("Collegamento Leonessa App assente.");
+  const result = await persistLeonessaUnlink({ leonessaUserId, revokedBy: "ADMIN" });
+  if (result.changed) scheduleLeonessaFlush();
+  await writeAuditLog({
+    actorUserId: access.session.user.id,
+    action: "LEONESSA_ACCOUNT_UNLINK",
+    entityType: "User",
+    entityId: result.externalUserId ?? leonessaUserId,
   });
   revalidatePath("/admin/lcs-pass");
   return {};

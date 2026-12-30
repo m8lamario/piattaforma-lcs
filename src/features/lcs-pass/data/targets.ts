@@ -2,7 +2,7 @@ import type { PassSyncDesiredStatus, Prisma } from "@generated/client";
 import { Prisma as PrismaNs } from "@generated/client";
 import { prisma } from "@/shared/lib/prisma";
 import { fingerprintOf, assignVersionIfChanged } from "../domain/fingerprint";
-import { isDemotion, keepRevokedOverSuspended } from "../domain/desiredStatus";
+import { hasPassAttempt, isDemotion, keepRevokedOverSuspended } from "../domain/desiredStatus";
 import {
   isProtectedBlock,
   type PassCanonicalKey,
@@ -262,7 +262,14 @@ export async function markKeysRevoked(keys: PassCanonicalKey[]) {
 export async function markUserErased(externalUserId: string) {
   const rows = await prisma.passSyncTarget.findMany({
     where: { externalUserId },
-    select: { id: true, editionId: true, category: true, firstAttemptAt: true },
+    select: {
+      id: true,
+      editionId: true,
+      category: true,
+      firstAttemptAt: true,
+      activationRequestedAt: true,
+      lastSentPassId: true,
+    },
   });
   for (const row of rows) {
     const key = { externalUserId, editionId: row.editionId, category: row.category };
@@ -270,7 +277,7 @@ export async function markUserErased(externalUserId: string) {
       const latest = (await findTarget(key)) ?? row;
       return upsertTargetState({
         key,
-        desiredStatus: latest.firstAttemptAt ? "ERASED" : "NONE",
+        desiredStatus: hasPassAttempt(latest) ? "ERASED" : "NONE",
         payload: null,
         blockedReason: null,
         freezeDisplayName: true,

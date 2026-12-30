@@ -11,8 +11,11 @@ import {
 } from "@/features/lcs-pass/domain/hmac";
 import {
   LCS_LEAGUE_INBOUND_RATE_PER_MIN,
+  LCS_LEONESSA_INBOUND_RATE_PER_MIN,
   lcsLeagueInboundSecrets,
   lcsLeagueInboundServiceId,
+  lcsLeonessaInboundSecrets,
+  lcsLeonessaInboundServiceId,
 } from "../config";
 
 export type LeagueInboundAuthOk = {
@@ -48,7 +51,17 @@ export function jsonOk(body: unknown, status = 200) {
   });
 }
 
-export async function authenticateLeagueInbound(request: Request): Promise<LeagueInboundAuthOk | LeagueInboundAuthFail> {
+export type InboundAuthConfig = {
+  expectedServiceId: string;
+  secrets: string[];
+  unavailableCode: string;
+  ratePerMin: number;
+};
+
+export async function authenticateSignedInbound(
+  request: Request,
+  config: InboundAuthConfig,
+): Promise<LeagueInboundAuthOk | LeagueInboundAuthFail> {
   const contentLength = request.headers.get("content-length");
   if (contentLength && Number.parseInt(contentLength, 10) > HMAC_BODY_MAX_BYTES) {
     return { ok: false, status: 400, code: "INVALID_PAYLOAD" };
@@ -67,12 +80,10 @@ export async function authenticateLeagueInbound(request: Request): Promise<Leagu
     return { ok: false, status: 401, code: "UNAUTHENTICATED" };
   }
 
-  const expectedService = lcsLeagueInboundServiceId();
-  if (serviceId !== expectedService) {
+  if (serviceId !== config.expectedServiceId) {
     return { ok: false, status: 401, code: "UNAUTHENTICATED" };
   }
-  const secrets = lcsLeagueInboundSecrets();
-  if (secrets.length === 0) {
+  if (config.secrets.length === 0) {
     return { ok: false, status: 401, code: "UNAUTHENTICATED" };
   }
 
@@ -90,21 +101,21 @@ export async function authenticateLeagueInbound(request: Request): Promise<Leagu
     pathWithQuery,
     rawBody,
   });
-  if (!verifyHmacSha256(secrets, signingString, signature)) {
+  if (!verifyHmacSha256(config.secrets, signingString, signature)) {
     return { ok: false, status: 401, code: "BAD_SIGNATURE" };
   }
 
   try {
     const allowed = await consumeRateLimitStrict(
       `s2s:${serviceId}:${url.pathname}`,
-      LCS_LEAGUE_INBOUND_RATE_PER_MIN,
+      config.ratePerMin,
       60_000,
     );
     if (!allowed) {
       return { ok: false, status: 429, code: "RATE_LIMITED", retryAfter: 60 };
     }
   } catch {
-    return { ok: false, status: 503, code: "LEAGUE_S2S_UNAVAILABLE" };
+    return { ok: false, status: 503, code: config.unavailableCode };
   }
 
   try {
@@ -119,10 +130,30 @@ export async function authenticateLeagueInbound(request: Request): Promise<Leagu
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return { ok: false, status: 401, code: "REPLAY_NONCE" };
     }
-    return { ok: false, status: 503, code: "LEAGUE_S2S_UNAVAILABLE" };
+    return { ok: false, status: 503, code: config.unavailableCode };
   }
 
   return { ok: true, serviceId, pathWithQuery, rawBody };
+}
+
+export async function authenticateLeagueInbound(request: Request): Promise<LeagueInboundAuthOk | LeagueInboundAuthFail> {
+  return authenticateSignedInbound(request, {
+    expectedServiceId: lcsLeagueInboundServiceId(),
+    secrets: lcsLeagueInboundSecrets(),
+    unavailableCode: "LEAGUE_S2S_UNAVAILABLE",
+    ratePerMin: LCS_LEAGUE_INBOUND_RATE_PER_MIN,
+  });
+}
+
+export async function authenticateLeonessaInbound(
+  request: Request,
+): Promise<LeagueInboundAuthOk | LeagueInboundAuthFail> {
+  return authenticateSignedInbound(request, {
+    expectedServiceId: lcsLeonessaInboundServiceId(),
+    secrets: lcsLeonessaInboundSecrets(),
+    unavailableCode: "LEONESSA_S2S_UNAVAILABLE",
+    ratePerMin: LCS_LEONESSA_INBOUND_RATE_PER_MIN,
+  });
 }
 
 export async function purgeExpiredLeagueInboundNonces() {
