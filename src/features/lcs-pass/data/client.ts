@@ -1,4 +1,5 @@
 import {
+  LCS_PASS_ACTIVATE_TIMEOUT_MS,
   LCS_PASS_CLIENT_TIMEOUT_MS,
   lcsPassBaseUrl,
   lcsPassHmacSecret,
@@ -12,6 +13,7 @@ export type LcsPassClient = {
   sync: (body: unknown, idempotencyKey: string) => Promise<LcsPassHttpOutcome>;
   status: (body: unknown, idempotencyKey: string) => Promise<LcsPassHttpOutcome>;
   erase: (body: unknown, idempotencyKey: string) => Promise<LcsPassHttpOutcome>;
+  activate: (body: unknown, idempotencyKey: string) => Promise<LcsPassHttpOutcome>;
   webLink: (body: unknown, idempotencyKey: string) => Promise<LcsPassHttpOutcome>;
   walletLink: (body: unknown, idempotencyKey: string) => Promise<LcsPassHttpOutcome>;
 };
@@ -35,7 +37,12 @@ async function parseBody(response: Response): Promise<unknown> {
   }
 }
 
-async function postJson(path: string, body: unknown, idempotencyKey: string): Promise<LcsPassHttpOutcome> {
+async function postJson(
+  path: string,
+  body: unknown,
+  idempotencyKey: string,
+  timeoutMs = LCS_PASS_CLIENT_TIMEOUT_MS,
+): Promise<LcsPassHttpOutcome> {
   const base = lcsPassBaseUrl();
   const secret = lcsPassHmacSecret();
   if (!base || !secret) {
@@ -59,7 +66,7 @@ async function postJson(path: string, body: unknown, idempotencyKey: string): Pr
         "Idempotency-Key": idempotencyKey,
       },
       body: rawBody,
-      signal: AbortSignal.timeout(LCS_PASS_CLIENT_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
     });
     const parsed = await parseBody(response);
@@ -84,6 +91,7 @@ export function createLcsPassClient(): LcsPassClient {
     sync: (body, key) => postJson("/api/v1/passes/sync", body, key),
     status: (body, key) => postJson("/api/v1/passes/status", body, key),
     erase: (body, key) => postJson("/api/v1/passes/erase", body, key),
+    activate: (body, key) => postJson("/api/v1/passes/activate", body, key, LCS_PASS_ACTIVATE_TIMEOUT_MS),
     webLink: (body, key) => postJson("/api/v1/passes/web-link", body, key),
     walletLink: (body, key) => postJson("/api/v1/passes/wallet-link", body, key),
   };

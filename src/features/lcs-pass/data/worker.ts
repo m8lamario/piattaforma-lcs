@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { prisma } from "@/shared/lib/prisma";
 import { logger } from "@/shared/lib/logger";
 import {
+  lcsPassOnDemandEnabled,
   lcsPassSyncEnabled,
   LCS_PASS_AFTER_BUDGET_MS,
   LCS_PASS_CRON_BUDGET_MS,
@@ -63,6 +64,21 @@ async function processTarget(
   if (target.pendingDesiredStatus) {
     await releaseLease(target.id, owner);
     return "skip";
+  }
+
+  if (
+    lcsPassOnDemandEnabled() &&
+    target.activationRequestedAt &&
+    !target.lastSentPassId &&
+    target.desiredStatus === "ACTIVE"
+  ) {
+    if (!lcsPassSyncEnabled() || !outboundReady()) {
+      await releaseLease(target.id, owner);
+      return "ok";
+    }
+    const { sendActivateForTarget } = await import("./activateSend");
+    await sendActivateForTarget({ target, client, now });
+    return "ok";
   }
 
   const plan = buildSendPlan(target);

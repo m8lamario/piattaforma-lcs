@@ -201,6 +201,7 @@ describe("template email", () => {
       LIBERATORIE_AGGIORNATE: { nome: "Anna", body: "Altri aggiornamenti in arrivo.", areaUrl: "https://hub.test/area" },
       COMUNICAZIONE_GENERALE: { title: "Avviso", body: "Testo operativo", areaUrl: "https://hub.test/area" },
       MANUAL: { title: "Avviso", body: "Testo operativo", link: "https://hub.test/area" },
+      LEAGUE_LINK_OTP: { codice: "123456", scadenza: "10 minuti" },
     };
 
     for (const key of EMAIL_TEMPLATE_KEYS) {

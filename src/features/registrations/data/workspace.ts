@@ -513,6 +513,14 @@ export async function persistRegistrationStatus(
   } catch {
     logger.error("lcs_pass.hook_failed", { registrationId });
   }
+  if (current && current.status !== status) {
+    try {
+      const { hookRegistrationEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+      await hookRegistrationEcosystem(registrationId);
+    } catch {
+      logger.error("lcs_ecosystem.hook_failed", { registrationId });
+    }
+  }
   if (current && current.status !== "APPROVED" && status === "APPROVED") {
     try {
       await notifyRegistrationApproved(current.userId, registrationId);
@@ -646,6 +654,18 @@ export async function savePersonalProfile(
       await hookUserPassSync(userId);
     } catch {
       logger.error("lcs_pass.hook_failed", { userId });
+    }
+    try {
+      const { hookRegistrationEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+      const regs = await prisma.registration.findMany({
+        where: { playerProfile: { userId } },
+        select: { id: true },
+      });
+      for (const row of regs) {
+        await hookRegistrationEcosystem(row.id, "ROSTER_UPSERT");
+      }
+    } catch {
+      logger.error("lcs_ecosystem.hook_failed", { userId });
     }
     return { ok: true as const, classification };
   } catch (error) {

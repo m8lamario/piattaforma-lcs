@@ -94,7 +94,7 @@ type Props = {
   guardianResend?: GuardianResendTarget | null;
   rosterLocked?: boolean;
   majorityReviewPending?: boolean;
-  passCta?: { registrationId: string; walletPreferred?: boolean } | null;
+  passCta?: { registrationId: string; walletPreferred?: boolean; mode?: "open" | "activate" } | null;
 };
 
 export function RegistrationDashboard({
@@ -269,7 +269,7 @@ export function RegistrationDashboard({
 
       {passCta ? (
         <Panel title={it.lcsPassPanelTitle} description={it.lcsPassPanelLead} icon="link">
-          <PassButton registrationId={passCta.registrationId} walletPreferred={passCta.walletPreferred} />
+          <PassButton registrationId={passCta.registrationId} walletPreferred={passCta.walletPreferred} mode={passCta.mode} />
         </Panel>
       ) : null}
 

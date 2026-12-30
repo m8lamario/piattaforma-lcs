@@ -653,7 +653,7 @@ export async function deleteUserAccount(input: {
 
   try {
     const { hookAccountErased } = await import("@/features/lcs-pass/data/hooks");
-    await hookAccountErased(input.userId);
+    await hookAccountErased(input.userId, "DELETED");
   } catch {
     logger.error("lcs_pass.hook_failed", { userId: input.userId });
   }
@@ -689,7 +689,7 @@ export async function anonymizeUserAccount(input: {
 
   try {
     const { hookAccountErased } = await import("@/features/lcs-pass/data/hooks");
-    await hookAccountErased(input.userId);
+    await hookAccountErased(input.userId, "ANONYMIZED");
   } catch {
     logger.error("lcs_pass.hook_failed", { userId: input.userId });
   }

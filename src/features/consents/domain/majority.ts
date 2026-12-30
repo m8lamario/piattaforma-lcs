@@ -1,4 +1,5 @@
 import { isMinor } from "@/features/players/domain/age";
+import { lcsPublicProfileConsentEnabled } from "@/features/lcs-ecosystem/config";
 import {
   HEALTH_CODE,
   latestAccepted,
@@ -39,6 +40,8 @@ export const MINOR_AUTHORIZATION_CODES = [
   "G11",
   "G12",
   "G13",
+  "G15",
+  "G16",
 ] as const;
 
 export const GUARDIAN_TO_ADULT_BOX: Record<string, ConsentBoxCode> = {
@@ -52,6 +55,8 @@ export const GUARDIAN_TO_ADULT_BOX: Record<string, ConsentBoxCode> = {
   G11: "M9",
   G12: "M10",
   G13: "M11",
+  G15: "M12",
+  G16: "M13",
 };
 
 export const ADULT_TO_GUARDIAN_BOX: Partial<Record<ConsentBoxCode, ConsentBoxCode>> = {
@@ -65,6 +70,8 @@ export const ADULT_TO_GUARDIAN_BOX: Partial<Record<ConsentBoxCode, ConsentBoxCod
   M9: "G11",
   M10: "G12",
   M11: "G13",
+  M12: "G15",
+  M13: "G16",
 };
 
 const MEDIA_REVOCATION_CODES = new Set<string>([
@@ -75,6 +82,10 @@ const MEDIA_REVOCATION_CODES = new Set<string>([
   "G12",
   "G13",
   "G14",
+  "G15",
+  "G16",
+  "M12",
+  "M13",
   ...MEDIA_USE_CODES.adult,
 ]);
 
@@ -165,6 +176,7 @@ export function majorityReviewRequiredBoxes(
 export function majorityReviewOptionalBoxes(partnersPublished: boolean): ConsentBoxCode[] {
   const codes: ConsentBoxCode[] = ["M4", "M6", "M7", "M8", "M9", "M10", "M11"];
   if (partnersPublished) codes.splice(1, 0, "M5");
+  if (lcsPublicProfileConsentEnabled()) codes.push("M12", "M13");
   return codes;
 }
 

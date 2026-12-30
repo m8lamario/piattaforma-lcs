@@ -11,10 +11,11 @@ Integrazione S2S con LCS Pass. **Spenta di default**: senza le variabili sotto l
 | `LCS_PASS_HMAC_SECRET` | vuoto | Segreto HMAC in uscita |
 | `LCS_PASS_SYNC_ENABLED` | spento | `true`/`1` per inviare sync/status/erase |
 | `LCS_PASS_S2S_READ_ENABLED` | spento | Snapshot e ricerca in ingresso |
+| `LCS_PASS_ON_DEMAND_ENABLED` | spento | Mass sync attuale; snapshot richiede target ACTIVE |
 | `LCS_PASS_INBOUND_SERVICE_ID` | `lcs-pass` | Service id atteso in ingresso |
 | `LCS_PASS_INBOUND_HMAC_SECRET` | vuoto | Segreto in ingresso |
 | `LCS_PASS_INBOUND_HMAC_SECRET_PREVIOUS` | vuoto | Rotazione |
-| `CRON_SECRET` | (esistente) | Bearer per `/api/jobs/lcs-pass-sync` |
+| `CRON_SECRET` | (esistente) | Bearer per `/api/jobs/lcs-pass-sync` e `/api/jobs/ecosystem-retry` |
 
 Con `LCS_PASS_SYNC_ENABLED` spento la coda `PassSyncTarget` si aggiorna comunque; non partono chiamate in uscita.
 
@@ -23,7 +24,13 @@ Con `LCS_PASS_SYNC_ENABLED` spento la coda `PassSyncTarget` si aggiorna comunque
 1. Impostare `Edition.endsAt` (Europe/Rome) nel form edizione. Avvia i 90 giorni di retention dei certificati approvati.
 2. In admin **LCS Pass** verificare `Edition.id` (pass manuali in LCS Pass devono usare lo stesso id).
 3. Anteprima (nessuna chiamata in uscita) → **Avvia pass per questa edizione**.
-4. Accendere lettura S2S, poi sync. Cron Vercel: `*/15 * * * *` su `/api/jobs/lcs-pass-sync`.
+4. Accendere lettura S2S, poi sync. Cron Vercel: `*/15 * * * *` su `/api/jobs/lcs-pass-sync` (invariato). Job orario retry: `0 * * * *` su `/api/jobs/ecosystem-retry` (no-op se `LCS_ECOSYSTEM_RETRY_ENABLED` spento). Ecosistema Lega: [`lcs-ecosystem.md`](lcs-ecosystem.md).
+
+## Pass on-demand
+
+Con `LCS_PASS_ON_DEMAND_ENABLED` spento il comportamento resta quello di oggi. Acceso: nessuna creazione massiva di `ACTIVE` per chi non ha mai chiesto il pass; `POST /api/v1/passes/activate` (timeout ≥ 15 s) dal titolare su `/area` o da admin per una singola persona; snapshot inbound 200 con `eligibility=APPROVED` e `userLifecycle=ACTIVE` anche se il target non è ancora ACTIVE, senza `keepSnapshotQueued` e senza bump di `sourceVersion` se i dati sono invariati.
+
+Ordine di cutover (obbligatorio): lettura S2S piattaforma + HMAC snapshot su lcs-pass → `LCS_ON_DEMAND_PASS_ENABLED="true"` su lcs-pass → `LCS_PASS_ON_DEMAND_ENABLED` su piattaforma. `eligible-members` resta per i pass manuali.
 
 ## Contratto (allineato a pass-integration in corso)
 

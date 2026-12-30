@@ -11,6 +11,9 @@ import { fail, failValidation, type ActionFailure } from "@/shared/errors";
 import { viewWriteDenial } from "@/shared/lib/readOnlyGuard";
 import { LCS_PASS_ADMIN_BUDGET_MS, LCS_PASS_AFTER_BUDGET_MS } from "./config";
 import { issueOwnedPassLink } from "./data/areaPass";
+import { activatePass } from "./data/activate";
+import { runEcosystemRetry } from "@/features/lcs-ecosystem/data/retry";
+import { persistLeagueUnlink } from "@/features/lcs-ecosystem/data/unlink";
 import { confirmMassProtection, reconcilePassSync } from "./data/reconcile";
 import { startEditionPassSync, stopEditionPassSync } from "./data/preview";
 import { clearBlockedReason } from "./data/targets";
@@ -153,4 +156,76 @@ export async function requestOwnedPassLinkAction(
     return fail("LCS_PASS_UNAVAILABLE");
   }
   return { url: result.url, kind: result.kind };
+}
+
+export async function activateOwnedPassAction(
+  _prev: ActionFailure | { activated?: boolean } | undefined,
+  formData: FormData,
+): Promise<ActionFailure | { activated: true }> {
+  const session = await auth();
+  if (!session?.user?.id) return fail("AUTH_SESSION_REQUIRED");
+  const registrationId = String(formData.get("registrationId") ?? "");
+  const result = await activatePass({ userId: session.user.id, registrationId, source: "PLAYER" });
+  if (!result.ok) {
+    if (result.code === "FORBIDDEN") return fail("FORBIDDEN_RESOURCE");
+    if (result.code === "NOT_READY" || result.code === "SNAPSHOT_DISABLED") return fail("LCS_PASS_NOT_READY");
+    return fail("LCS_PASS_UNAVAILABLE");
+  }
+  revalidatePath("/area");
+  return { activated: true };
+}
+
+export async function activatePassAdminAction(_prev: ActionFailure | undefined, formData: FormData) {
+  const access = await requirePassAdmin();
+  if ("error" in access && access.error) return access.error;
+  if (!("session" in access)) return fail("FORBIDDEN_RESOURCE");
+  const registrationId = String(formData.get("registrationId") ?? "");
+  if (!registrationId) return failValidation("Iscrizione assente.");
+  const result = await activatePass({ userId: access.session.user.id, registrationId, source: "ADMIN" });
+  if (!result.ok) {
+    if (result.code === "NOT_READY" || result.code === "SNAPSHOT_DISABLED") return fail("LCS_PASS_NOT_READY");
+    return fail("LCS_PASS_UNAVAILABLE");
+  }
+  await writeAuditLog({
+    actorUserId: access.session.user.id,
+    action: "LCS_PASS_ACTIVATE",
+    entityType: "Registration",
+    entityId: registrationId,
+  });
+  revalidatePath("/admin/lcs-pass");
+  return {};
+}
+
+export async function retryEcosystemOutboxAction(_prev: ActionFailure | undefined, formData: FormData) {
+  void formData;
+  const access = await requirePassAdmin();
+  if ("error" in access && access.error) return access.error;
+  if (!("session" in access)) return fail("FORBIDDEN_RESOURCE");
+  await runEcosystemRetry();
+  await writeAuditLog({
+    actorUserId: access.session.user.id,
+    action: "LCS_ECOSYSTEM_RETRY",
+    entityType: "EcosystemRetryControl",
+    entityId: "global",
+  });
+  revalidatePath("/admin/lcs-pass");
+  return {};
+}
+
+export async function unlinkLeagueAccountAdminAction(_prev: ActionFailure | undefined, formData: FormData) {
+  const access = await requirePassAdmin();
+  if ("error" in access && access.error) return access.error;
+  if (!("session" in access)) return fail("FORBIDDEN_RESOURCE");
+  const leagueAccountId = String(formData.get("leagueAccountId") ?? "");
+  const externalUserId = String(formData.get("externalUserId") ?? "");
+  if (!leagueAccountId || !externalUserId) return failValidation("Collegamento Lega assente.");
+  await persistLeagueUnlink({ leagueAccountId, externalUserId });
+  await writeAuditLog({
+    actorUserId: access.session.user.id,
+    action: "LEAGUE_ACCOUNT_UNLINK",
+    entityType: "User",
+    entityId: externalUserId,
+  });
+  revalidatePath("/admin/lcs-pass");
+  return {};
 }

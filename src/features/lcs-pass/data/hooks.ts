@@ -5,11 +5,13 @@ import type { PassCanonicalKey, PassCategory } from "../domain/types";
 import { applyRegistrationId } from "./project";
 import { markEditionTargetsDirty, markKeysRevoked, markSchoolTargetsDirty, markTeamTargetsDirty, markUserErased } from "./targets";
 import { runPassSyncAfterFlush } from "./worker";
+import { runLeagueFlush } from "@/features/lcs-ecosystem/data/dispatcher";
 
 function scheduleFlush() {
   try {
     after(() => {
       void runPassSyncAfterFlush();
+      void runLeagueFlush();
     });
   } catch {
     // fuori da un request Next: il cron copre il retry
@@ -60,12 +62,16 @@ export async function hookEditionPassSync(editionId: string) {
 export async function hookTeamPassSync(teamId: string) {
   await safe("team", async () => {
     await markTeamTargetsDirty(teamId);
+    const { hookTeamEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+    await hookTeamEcosystem(teamId);
   });
 }
 
 export async function hookSchoolPassSync(schoolId: string) {
   await safe("school", async () => {
     await markSchoolTargetsDirty(schoolId);
+    const { hookSchoolEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+    await hookSchoolEcosystem(schoolId);
   });
 }
 
@@ -90,9 +96,11 @@ export async function hookCategoryChange(input: {
   });
 }
 
-export async function hookAccountErased(userId: string) {
+export async function hookAccountErased(userId: string, lifecycle: "DELETED" | "ANONYMIZED" = "DELETED") {
   await safe("account_erased", async () => {
     await markUserErased(userId);
+    const { hookAccountErasedEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+    await hookAccountErasedEcosystem(userId, lifecycle);
   });
 }
 

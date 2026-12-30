@@ -70,7 +70,13 @@ export function RepresentativeRegistration({
     return (
       <div className={styles.flowStack}>
         {panel}
-        {passCta ? <PassButton registrationId={passCta.registrationId} walletPreferred={passCta.walletPreferred} /> : null}
+        {passCta ? (
+          <PassButton
+            registrationId={passCta.registrationId}
+            walletPreferred={passCta.walletPreferred}
+            mode={passCta.mode}
+          />
+        ) : null}
       </div>
     );
   }

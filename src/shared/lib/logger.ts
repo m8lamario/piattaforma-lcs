@@ -29,6 +29,9 @@ const REDACT_KEYS = new Set([
   "webPassUrl",
   "saveUrl",
   "q",
+  "email",
+  "code",
+  "otp",
 ]);
 
 function redact(fields?: LogFields): LogFields | undefined {

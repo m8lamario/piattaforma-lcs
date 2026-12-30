@@ -6,6 +6,8 @@ import { BLOCK_ALLOWS_SEND_SQL } from "../domain/sendPlan";
 import type { PassDesiredStatus } from "../domain/types";
 import { toState } from "./targets";
 
+const DEFINITIVE_ACTIVATE_SQL = `('INVALID_PAYLOAD','PRIVACY_REJECTED','UNAUTHENTICATED','FORBIDDEN','NOT_FOUND','SNAPSHOT_NOT_ELIGIBLE','PASS_TOMBSTONED','IDEMPOTENCY_CONFLICT','EDITION_ENDS_AT_MISSING','NOT_ELIGIBLE','USER_NOT_ACTIVE','AUTH')`;
+
 export async function acquireLeasedTargets(input: { limit: number; owner: string; now?: Date }) {
   const now = input.now ?? new Date();
   const leaseUntil = new Date(now.getTime() + LCS_PASS_LEASE_MS);
@@ -55,6 +57,45 @@ export async function acquireLeasedTargets(input: { limit: number; owner: string
       if (p !== 0) return p;
       return (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
     });
+}
+
+export async function acquireActivationRetryTargets(input: { limit: number; owner: string; now?: Date }) {
+  const now = input.now ?? new Date();
+  const leaseUntil = new Date(now.getTime() + LCS_PASS_LEASE_MS);
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    WITH picked AS (
+      SELECT "id"
+      FROM "PassSyncTarget"
+      WHERE
+        "activationRequestedAt" IS NOT NULL
+        AND "lastSentPassId" IS NULL
+        AND "blockedReason" IS NULL
+        AND "lastErrorCode" IS NOT NULL
+        AND "lastErrorCode" NOT IN ${Prisma.raw(DEFINITIVE_ACTIVATE_SQL)}
+        AND ("leaseUntil" IS NULL OR "leaseUntil" < ${now})
+        AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= ${now})
+        AND "pendingDesiredStatus" IS NULL
+      ORDER BY
+        "nextAttemptAt" ASC NULLS FIRST,
+        "id" ASC
+      FOR UPDATE SKIP LOCKED
+      LIMIT ${input.limit}
+    )
+    UPDATE "PassSyncTarget" AS t
+    SET
+      "leaseUntil" = ${leaseUntil},
+      "leaseOwner" = ${input.owner},
+      "updatedAt" = ${now}
+    FROM picked
+    WHERE t."id" = picked."id"
+    RETURNING t."id"
+  `;
+  if (rows.length === 0) return [];
+  const full = await prisma.passSyncTarget.findMany({
+    where: { id: { in: rows.map((row) => row.id) } },
+  });
+  const order = new Map(rows.map((row, index) => [row.id, index]));
+  return full.map(toState).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 }
 
 export async function releaseLease(id: string, owner: string) {

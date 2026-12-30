@@ -344,6 +344,10 @@ export async function updateMembershipRoster(input: {
   });
   if (!membership) return false;
   const staff = membership.role === "STAFF";
+  const before = await prisma.teamMembership.findFirst({
+    where: { id: input.membershipId, teamId: input.teamId },
+    select: { userId: true, jerseyNumber: true, rosterRole: true },
+  });
   const result = await prisma.teamMembership.updateMany({
     where: { id: input.membershipId, teamId: input.teamId },
     data: {
@@ -351,6 +355,19 @@ export async function updateMembershipRoster(input: {
       rosterRole: staff ? null : input.rosterRole,
     },
   });
+  if (
+    result.count === 1 &&
+    before &&
+    (before.jerseyNumber !== (staff ? null : input.jerseyNumber) ||
+      before.rosterRole !== (staff ? null : input.rosterRole))
+  ) {
+    try {
+      const { hookMembershipEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+      await hookMembershipEcosystem(before.userId, input.teamId);
+    } catch {
+      /* retry orario */
+    }
+  }
   return result.count === 1;
 }
 

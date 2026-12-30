@@ -732,6 +732,12 @@ export async function submitGuardianAuthorization(input: {
       undefined,
       workspace.majorityState,
     );
+    try {
+      const { hookConsentEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+      await hookConsentEcosystem(workspace.registration.id);
+    } catch {
+      /* retry orario */
+    }
     if (!input.refuse) {
       await dispatchConsentReceiptIfComplete({
         userId: playerUserId,
@@ -834,6 +840,12 @@ export async function submitGuardianRevocation(input: {
       undefined,
       workspace.majorityState,
     );
+    try {
+      const { hookConsentEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+      await hookConsentEcosystem(workspace.registration.id);
+    } catch {
+      /* retry orario */
+    }
   }
 
   return { ok: true as const, registrationUserId: playerUserId, codes };
@@ -1300,6 +1312,12 @@ export async function resetEnrollmentAuthorization(input: {
       undefined,
       workspace.majorityState,
     );
+    try {
+      const { hookConsentEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+      await hookConsentEcosystem(workspace.registration.id);
+    } catch {
+      /* retry orario */
+    }
   }
 
   return { ok: true as const, authorizationId: authorization.id };

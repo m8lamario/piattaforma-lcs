@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/lib/prisma";
-import { lcsPassSyncEnabled } from "../config";
+import { lcsPassOnDemandEnabled, lcsPassS2sReadEnabled, lcsPassSyncEnabled } from "../config";
 import { errorCodeFromBody, isSafeOpenUrl } from "../domain/types";
 import { createLcsPassClient, outboundReady } from "./client";
 import { findTarget } from "./targets";
@@ -9,6 +9,7 @@ export type AreaPassCta = {
   registrationId: string;
   editionName: string;
   walletPreferred: boolean;
+  mode: "open" | "activate";
 };
 
 export async function loadAreaPassCta(input: { userId: string; registrationId: string }): Promise<AreaPassCta | null> {
@@ -30,10 +31,40 @@ export async function loadAreaPassCta(input: { userId: string; registrationId: s
     editionId: registration.editionId,
     category: registration.category,
   });
-  if (!target) return null;
-  if (target.desiredStatus !== "ACTIVE") return null;
-  if (!target.lastSentPassId || target.lastSentStatus !== "ACTIVE") return null;
-  return { registrationId: registration.id, editionName: registration.edition.name, walletPreferred: false };
+  if (target?.lastSentPassId && target.lastSentStatus === "ACTIVE" && target.desiredStatus === "ACTIVE") {
+    return {
+      registrationId: registration.id,
+      editionName: registration.edition.name,
+      walletPreferred: false,
+      mode: "open",
+    };
+  }
+  if (
+    lcsPassOnDemandEnabled() &&
+    lcsPassS2sReadEnabled() &&
+    (!target || !target.lastSentPassId || target.lastSentStatus !== "ACTIVE")
+  ) {
+    const row = await prisma.registration.findUnique({
+      where: { id: input.registrationId },
+      select: {
+        status: true,
+        playerProfile: { select: { firstName: true, lastName: true, user: { select: { lifecycleStatus: true } } } },
+      },
+    });
+    if (
+      row?.status === "APPROVED" &&
+      row.playerProfile.user.lifecycleStatus === "ACTIVE" &&
+      row.playerProfile.firstName
+    ) {
+      return {
+        registrationId: registration.id,
+        editionName: registration.edition.name,
+        walletPreferred: false,
+        mode: "activate",
+      };
+    }
+  }
+  return null;
 }
 
 export type IssuePassLinkResult =

@@ -10,6 +10,10 @@ export function lcsPassS2sReadEnabled() {
   return flagEnabled(process.env.LCS_PASS_S2S_READ_ENABLED);
 }
 
+export function lcsPassOnDemandEnabled() {
+  return flagEnabled(process.env.LCS_PASS_ON_DEMAND_ENABLED);
+}
+
 export function lcsPassBaseUrl() {
   return (process.env.LCS_PASS_BASE_URL ?? "").replace(/\/$/, "");
 }
@@ -37,6 +41,7 @@ export function lcsPassOutboundConfigured() {
 }
 
 export const LCS_PASS_CLIENT_TIMEOUT_MS = 10_000;
+export const LCS_PASS_ACTIVATE_TIMEOUT_MS = 15_000;
 /** Copre sync+status (due timeout) con margine, sotto i limiti serverless. */
 export const LCS_PASS_AFTER_BUDGET_MS = 2 * LCS_PASS_CLIENT_TIMEOUT_MS + 5_000;
 export const LCS_PASS_CRON_BUDGET_MS = 50_000;

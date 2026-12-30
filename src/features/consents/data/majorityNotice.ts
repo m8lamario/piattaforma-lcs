@@ -103,6 +103,14 @@ export async function runMajorityNotice(now = new Date()) {
       emailVariables: { link: consentsUrl, areaUrl: consentsUrl },
     });
     notified += 1;
+    if (state === "majority_review_pending") {
+      try {
+        const { hookMajorityPendingEcosystem } = await import("@/features/lcs-ecosystem/data/hooks");
+        await hookMajorityPendingEcosystem(registration.id);
+      } catch {
+        /* retry orario */
+      }
+    }
   }
 
   return { scanned, notified, skipped };
