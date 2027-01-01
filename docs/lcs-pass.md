@@ -24,7 +24,7 @@ Con `LCS_PASS_SYNC_ENABLED` spento la coda `PassSyncTarget` si aggiorna comunque
 1. Impostare `Edition.endsAt` (Europe/Rome) nel form edizione. Avvia i 90 giorni di retention dei certificati approvati.
 2. In admin **LCS Pass** verificare `Edition.id` (pass manuali in LCS Pass devono usare lo stesso id).
 3. Anteprima (nessuna chiamata in uscita) → **Avvia pass per questa edizione**.
-4. Accendere lettura S2S, poi sync. Cron Vercel: `*/15 * * * *` su `/api/jobs/lcs-pass-sync` (invariato). Job orario retry: `0 * * * *` su `/api/jobs/ecosystem-retry` (no-op se `LCS_ECOSYSTEM_RETRY_ENABLED` spento). Ecosistema Lega: [`lcs-ecosystem.md`](lcs-ecosystem.md).
+4. Accendere lettura S2S, poi sync. **Prima** ripristinare in `vercel.json` il cron `*/15 * * * *` su `/api/jobs/lcs-pass-sync` (sospeso dal 01/01/2027 per costi Neon; dettaglio in [`lcs-ecosystem.md`](lcs-ecosystem.md#retry)) oppure invocare la route a mano con `CRON_SECRET`. Job orario retry: `0 * * * *` su `/api/jobs/ecosystem-retry` (no-op se `LCS_ECOSYSTEM_RETRY_ENABLED` spento). Ecosistema Lega: [`lcs-ecosystem.md`](lcs-ecosystem.md).
 
 ## Pass on-demand
 

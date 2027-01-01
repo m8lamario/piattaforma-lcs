@@ -106,7 +106,7 @@ M10: `/area/account`, `/area/squadra`, `/recupera-password`.
 Gestione invii: `/admin/comunicazioni`; webhook `/api/webhooks/resend` (fuori da `/admin`: autenticazione = firma).
 `POST /api/webhooks/resend` è pubblico: autentica la firma, non la sessione.
 
-Job cron (Bearer `CRON_SECRET` / `JOB_SECRET`, fail-closed se assente): `/api/jobs/medical-retention` 04:00 UTC, `/api/jobs/medical-deadline` 05:00 UTC, `/api/jobs/majority-notice` 06:00 UTC (notifica al giocatore al 18° compleanno civile Europe/Rome; idempotente su `Notification`), `/api/jobs/lcs-pass-sync` ogni 15 minuti, `/api/jobs/ecosystem-retry` ogni ora (no-op se `LCS_ECOSYSTEM_RETRY_ENABLED` spento).
+Job cron (Bearer `CRON_SECRET` / `JOB_SECRET`, fail-closed se assente): `/api/jobs/medical-retention` 04:00 UTC, `/api/jobs/medical-deadline` 05:00 UTC, `/api/jobs/majority-notice` 06:00 UTC (notifica al giocatore al 18° compleanno civile Europe/Rome; idempotente su `Notification`), `/api/jobs/ecosystem-retry` ogni ora (no-op se `LCS_ECOSYSTEM_RETRY_ENABLED` spento). `/api/jobs/lcs-pass-sync` non è schedulato dal 01/01/2027 (sospensione costi Neon; riattivazione in `vercel.json`, vedi [`lcs-ecosystem.md`](lcs-ecosystem.md#retry)).
 
 ## 3. Navigazione giocatore
 
