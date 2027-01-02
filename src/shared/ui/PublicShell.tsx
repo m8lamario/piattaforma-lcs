@@ -22,10 +22,10 @@ export function PublicShell({ children }: Props) {
           {it.orgLine}
         </p>
         <nav aria-label={it.legalNav}>
-          <Link href="/privacy">{it.privacy}</Link>
-          <Link href="/liberatorie">{it.stepLiberatorie}</Link>
-          <Link href="/termini">{it.terms}</Link>
-          <Link href="/cookie">{it.cookies}</Link>
+          <Link href="/privacy" prefetch={false}>{it.privacy}</Link>
+          <Link href="/liberatorie" prefetch={false}>{it.stepLiberatorie}</Link>
+          <Link href="/termini" prefetch={false}>{it.terms}</Link>
+          <Link href="/cookie" prefetch={false}>{it.cookies}</Link>
         </nav>
       </footer>
     </div>

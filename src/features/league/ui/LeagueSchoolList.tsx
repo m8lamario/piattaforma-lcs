@@ -23,7 +23,7 @@ export function LeagueSchoolList({ schools }: { schools: LeagueSchoolRecord[] })
   return (
     <div className={styles.cards}>
       {schools.map((school) => (
-        <Link key={school.schoolId} href={`/lega/scuole/${school.schoolId}`} className={styles.card}>
+        <Link key={school.schoolId} href={`/lega/scuole/${school.schoolId}`} prefetch={false} className={styles.card}>
           <div className={styles.cardHead}>
             <strong>{school.schoolName}</strong>
             <StatusChip tone={tone(school.status)}>{leagueSchoolStatusLabel(school.status)}</StatusChip>

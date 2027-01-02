@@ -35,7 +35,7 @@ export function BrandMark({ href = "/", compact = false }: Props) {
   }
 
   return (
-    <Link href={href} className={styles.brand} aria-label={it.appName}>
+    <Link href={href} prefetch={false} className={styles.brand} aria-label={it.appName}>
       {inner}
     </Link>
   );

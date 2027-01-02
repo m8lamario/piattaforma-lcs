@@ -71,6 +71,7 @@ export function Button({
 
 type ButtonLinkProps = SharedProps & {
   href: string;
+  prefetch?: boolean;
 };
 
 export function ButtonLink({
@@ -80,9 +81,10 @@ export function ButtonLink({
   iconPosition = "left",
   className,
   children,
+  prefetch = false,
 }: ButtonLinkProps) {
   return (
-    <Link href={href} className={classes(variant, className)}>
+    <Link href={href} prefetch={prefetch} className={classes(variant, className)}>
       <ButtonContent icon={icon} iconPosition={iconPosition}>
         {children}
       </ButtonContent>
