@@ -76,7 +76,7 @@ export function TaskList({ items, ordered = false, empty, className }: Props) {
       {items.map((item) => {
         const flagged = item.tone === "attention" || item.tone === "danger";
         const row = item.href ? (
-          <Link href={item.href} className={`${styles.row} ${styles.link} ${flagged ? styles.flag : ""}`}>
+          <Link href={item.href} prefetch={false} className={`${styles.row} ${styles.link} ${flagged ? styles.flag : ""}`}>
             <RowBody item={item} />
           </Link>
         ) : (

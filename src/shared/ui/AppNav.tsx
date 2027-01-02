@@ -72,6 +72,7 @@ function NavLink(props: ComponentProps<typeof Link>) {
   return (
     <Link
       {...props}
+      prefetch={false}
       {...({ unstable_dynamicOnHover: true } as unknown as ComponentProps<typeof Link>)}
     />
   );

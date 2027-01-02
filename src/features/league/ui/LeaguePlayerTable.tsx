@@ -57,7 +57,7 @@ export function LeaguePlayerTable({
             {players.map((player) => (
               <tr key={player.registrationId}>
                 <td>
-                  <Link href={`/lega/giocatori/${player.registrationId}`}>
+                  <Link href={`/lega/giocatori/${player.registrationId}`} prefetch={false}>
                     {player.lastName} {player.firstName}
                   </Link>
                 </td>
@@ -94,7 +94,7 @@ export function LeaguePlayerTable({
       </div>
       <div className={`${styles.cards} ${styles.mobileOnly}`}>
         {players.map((player) => (
-          <Link key={player.registrationId} href={`/lega/giocatori/${player.registrationId}`} className={styles.card}>
+          <Link key={player.registrationId} href={`/lega/giocatori/${player.registrationId}`} prefetch={false} className={styles.card}>
             <div className={styles.cardHead}>
               <strong>
                 {player.lastName} {player.firstName}

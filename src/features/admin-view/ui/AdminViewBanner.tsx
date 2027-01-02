@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { endAdminViewAction } from "@/features/admin-view/actions";
+import { ADMIN_VIEW_COOKIE } from "@/features/admin-view/domain/constants";
 import { getRequestIdentity } from "@/shared/authz/requestIdentity";
 import { isAuthSessionCookieName } from "@/shared/cookies/inventory";
 import { it } from "@/shared/i18n/it";
@@ -9,6 +10,7 @@ import styles from "./AdminViewBanner.module.css";
 
 export async function AdminViewBanner() {
   const jar = await cookies();
+  if (!jar.get(ADMIN_VIEW_COOKIE)?.value) return null;
   if (!jar.getAll().some((cookie) => isAuthSessionCookieName(cookie.name))) return null;
   const identity = await getRequestIdentity();
   if (!identity?.view) return null;

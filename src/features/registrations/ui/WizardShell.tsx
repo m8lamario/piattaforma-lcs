@@ -166,6 +166,7 @@ export function WizardShell({ step, steps, checklist, medicalKind = "COMPETITIVE
               >
                 <Link
                   href={`/area/registrazione/${id}`}
+                  prefetch={false}
                   className={`${styles.step} ${active ? styles.stepActive : ""}`}
                   aria-current={active ? "step" : undefined}
                   title={active ? undefined : WIZARD_STEP_LABELS[id]}
