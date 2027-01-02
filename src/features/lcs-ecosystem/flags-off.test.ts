@@ -90,13 +90,13 @@ describe("flag ecosistema spenti: flusso attuale invariato", () => {
     expect(area).toContain('mode: "activate"');
   });
 
-  it("cron */15 resta e job orario è aggiunto", () => {
+  it("cron pass-sync sospeso e job orario ecosystem-retry presente", () => {
     const vercel = JSON.parse(source("vercel.json")) as { crons: Array<{ path: string; schedule: string }> };
     expect(vercel.crons).toEqual(
-      expect.arrayContaining([
-        { path: "/api/jobs/lcs-pass-sync", schedule: "*/15 * * * *" },
-        { path: "/api/jobs/ecosystem-retry", schedule: "0 * * * *" },
-      ]),
+      expect.arrayContaining([{ path: "/api/jobs/ecosystem-retry", schedule: "0 * * * *" }]),
+    );
+    expect(vercel.crons).not.toEqual(
+      expect.arrayContaining([{ path: "/api/jobs/lcs-pass-sync", schedule: "*/15 * * * *" }]),
     );
     const retry = source("src/features/lcs-ecosystem/data/retry.ts");
     expect(retry).toContain("if (!lcsEcosystemRetryEnabled())");

@@ -1,6 +1,6 @@
 # Ecosistema LCS (Blocco 3–5)
 
-Integrazione S2S con LegaCalcioStudenti, Leonessa App e pass on-demand verso LCS Pass. **Spenta di default.** Con i flag sotto vuoti il flusso attuale resta identico (mass sync, snapshot, cron `*/15`, CTA pass, consensi).
+Integrazione S2S con LegaCalcioStudenti, Leonessa App e pass on-demand verso LCS Pass. **Spenta di default.** Con i flag sotto vuoti il flusso attuale resta identico (mass sync, snapshot, CTA pass, consensi). Il cron Vercel pass-sync è sospeso dal 01/01/2027 (vedi **Retry**).
 
 Dettaglio pass: [`lcs-pass.md`](lcs-pass.md). Privacy: [`08-privacy-and-consent.md`](08-privacy-and-consent.md).
 
@@ -89,6 +89,8 @@ Busta senza PII: `{ eventId, type, occurredAt, externalUserId, leonessaUserId, s
 
 ## Pass on-demand — ordine di attivazione
 
+Prima del passo 3 (`LCS_PASS_SYNC_ENABLED`) ripristinare il cron in `vercel.json`, vedi [Retry](#retry).
+
 1. Su lcs-pass: `PIATTAFORMA_LCS_BASE_URL` + HMAC. Su piattaforma: `LCS_PASS_S2S_READ_ENABLED=true`.
 2. Su lcs-pass: `LCS_ON_DEMAND_PASS_ENABLED="true"`.
 3. Su piattaforma: `LCS_PASS_SYNC_ENABLED=true` + outbound (`LCS_PASS_BASE_URL` + `LCS_PASS_HMAC_SECRET`).
@@ -102,4 +104,6 @@ CTA titolare da `/area`; admin per una singola persona.
 
 ## Retry
 
-Cron `*/15 * * * *` su `/api/jobs/lcs-pass-sync` **resta**. Si aggiunge `/api/jobs/ecosystem-retry` alle `0 * * * *` (Bearer `CRON_SECRET`). Con `LCS_ECOSYSTEM_RETRY_ENABLED` spento è no-op. Entrambi chiamano `realignOnDemandSnapshotTargets` (righe on-demand pregresse con `firstAttemptAt` null). Il job orario flusha anche l’outbox Leonessa. Admin: avviso pending/dead e pulsante riprova; unlink Leonessa visibile se il flag è acceso o esistono già link.
+**Sospensione cron pass-sync (dal 01/01/2027, costi Neon):** la voce `{ "path": "/api/jobs/lcs-pass-sync", "schedule": "*/15 * * * *" }` è stata rimossa da `vercel.json`. La route resta deployata: riconcilia e ritenta revoche, cancellazioni e sync verso LCS Pass quando viene invocata. **Prima** di accendere `LCS_PASS_SYNC_ENABLED` o usare i pass in produzione, ripristinare il cron in `vercel.json`; in alternativa chiamare manualmente `GET` o `POST /api/jobs/lcs-pass-sync` con `Authorization: Bearer CRON_SECRET`.
+
+Cron orario `0 * * * *` su `/api/jobs/ecosystem-retry` (Bearer `CRON_SECRET`). Con `LCS_ECOSYSTEM_RETRY_ENABLED` spento è no-op. Pass-sync (quando eseguito) e ecosystem-retry (quando il retry è acceso) chiamano entrambi `realignOnDemandSnapshotTargets` (righe on-demand pregresse con `firstAttemptAt` null). Solo il job orario, con `LCS_ECOSYSTEM_RETRY_ENABLED` acceso, flusha l’outbox Leonessa. Admin: avviso pending/dead e pulsante riprova; unlink Leonessa visibile se il flag è acceso o esistono già link.

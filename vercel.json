@@ -13,10 +13,6 @@
       "schedule": "0 6 * * *"
     },
     {
-      "path": "/api/jobs/lcs-pass-sync",
-      "schedule": "*/15 * * * *"
-    },
-    {
       "path": "/api/jobs/ecosystem-retry",
       "schedule": "0 * * * *"
     }
